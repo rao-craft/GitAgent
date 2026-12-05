@@ -1,0 +1,155 @@
+{
+  "$id" : "https://github.com/rao-craft/GitAgent/blob/main/Schema/git.input.schema.json",
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "description" : "Every field a call to git may give; `directory` is Craft's, never the model's.",
+  "properties" : {
+    "action" : {
+      "description" : "what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`. Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back",
+      "enum" : [
+        "status",
+        "owners",
+        "list",
+        "show",
+        "runs",
+        "secrets",
+        "create",
+        "push",
+        "tag",
+        "release",
+        "pr",
+        "workflow",
+        "settings",
+        "mirror",
+        "visibility",
+        "rename",
+        "delete"
+      ],
+      "type" : "string"
+    },
+    "base" : {
+      "description" : "for `pr`, the branch it goes into; left out, the default branch",
+      "type" : "string"
+    },
+    "body" : {
+      "description" : "a pull request's body or a release's notes, as text",
+      "type" : "string"
+    },
+    "branch" : {
+      "description" : "a branch: for `pr`, the branch it comes from; for `workflow`, `runs` and `show` with `path`, the branch read; `push` always sends the branch the folder is on",
+      "type" : "string"
+    },
+    "commit" : {
+      "description" : "a commit: for `runs`, its runs and checks; for `show`, the commit itself",
+      "type" : "string"
+    },
+    "description" : {
+      "description" : "the repository's one-line description, for `create` and `settings`",
+      "type" : "string"
+    },
+    "files" : {
+      "description" : "files a `release` carries, relative to the project's folder",
+      "items" : {
+        "type" : "string"
+      },
+      "type" : "array"
+    },
+    "force" : {
+      "description" : "true forces a `push`, always with a lease, and only when the person's own words say force",
+      "type" : "boolean"
+    },
+    "homepage" : {
+      "description" : "the repository's homepage address, for `create` and `settings` (GitHub only)",
+      "type" : "string"
+    },
+    "host" : {
+      "description" : "`github` or `gitlab`; left out, the folder's remote says, and a folder with none goes to GitHub",
+      "enum" : [
+        "github",
+        "gitlab"
+      ],
+      "type" : "string"
+    },
+    "limit" : {
+      "description" : "how many items a list answers: 20 when left out, at most 100",
+      "type" : "integer"
+    },
+    "name" : {
+      "description" : "the repository's name, or `owner/name`; for `create`, a name other than the folder's own",
+      "type" : "string"
+    },
+    "notes" : {
+      "description" : "a file in the project that holds the pull request's body or the release's notes, instead of `body`",
+      "type" : "string"
+    },
+    "number" : {
+      "description" : "a pull request's number: to `show` it, or for `pr` to update it",
+      "type" : "integer"
+    },
+    "owner" : {
+      "description" : "the person or organization the repository is under; give it when the answer asked which, or to look at a repository that is not the folder's",
+      "type" : "string"
+    },
+    "path" : {
+      "description" : "for `show`, a file or a folder of the repository, read from the host",
+      "type" : "string"
+    },
+    "public" : {
+      "description" : "true makes a new repository public; left out, `create` makes it private",
+      "type" : "boolean"
+    },
+    "run" : {
+      "description" : "a run's id, for `runs`: that run, its jobs, and the end of its log when it failed",
+      "type" : "integer"
+    },
+    "tag" : {
+      "description" : "the tag, as this repository writes its tags (`v1.2.0`): for `tag` and `release`, and for `show` to read a release",
+      "type" : "string"
+    },
+    "title" : {
+      "description" : "a pull request's or a release's title; for `tag`, the tag's message",
+      "type" : "string"
+    },
+    "to" : {
+      "description" : "for `rename`, the new name; for `mirror`, the `owner/name` on the other host",
+      "type" : "string"
+    },
+    "topics" : {
+      "description" : "for `settings`: the repository's topics, all of them; ones it has and the list lacks are removed",
+      "items" : {
+        "type" : "string"
+      },
+      "type" : "array"
+    },
+    "visibility" : {
+      "description" : "for `visibility`: `public`, `private` or `internal`; done only when the person's own words say it",
+      "enum" : [
+        "public",
+        "private",
+        "internal"
+      ],
+      "type" : "string"
+    },
+    "watch" : {
+      "description" : "true follows a run to its end before answering (`runs`, `workflow`), within a time limit; while the work is checked it is on without being asked",
+      "type" : "boolean"
+    },
+    "what" : {
+      "description" : "for `list`: `repositories` (an owner's), `pulls`, `releases`, `tags` or `workflows` (the repository's); left out, repositories",
+      "enum" : [
+        "repositories",
+        "pulls",
+        "releases",
+        "tags",
+        "workflows"
+      ],
+      "type" : "string"
+    },
+    "workflow" : {
+      "description" : "a workflow, by its file (`ci.yml`) or its name: for `workflow`, and to narrow `runs`",
+      "type" : "string"
+    }
+  },
+  "required" : [],
+  "title" : "What git takes (craft-agent/1)",
+  "type" : "object"
+}

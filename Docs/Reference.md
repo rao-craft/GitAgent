@@ -1,0 +1,315 @@
+# GitAgent reference
+
+How the `git` agent is found, what a call takes and answers, each action step by step, the commands it runs on each
+host, and how to test it. What it is for is in the [README](../README.md); the agent standard it follows is in
+[Schema/Git.md](../Schema/Git.md). The machinery is a library of its own, `GitCore` (no Granite), so it can be lifted
+into anything else.
+
+## How an app finds it
+
+GitAgent is a `GraniteAgentPackage`, and it carries a record in its binary:
+
+```swift
+@used @section("__DATA_CONST,__granite")
+let gitRecord: GraniteRoster.Record = { GraniteRoster.record(GitAgent.self) }
+```
+
+In [Craft](https://github.com/riteshpakala/Craft), install it with `craft agents add <this folder>`, then ask about the
+project's repository or say `$git`:
+
+```
+Put this project on GitHub.
+$git why did the last run fail?
+```
+
+The model writes `{"action": "create"}` or `{"action": "runs"}`, or nothing at all (`{}`) and lets the phase choose.
+The folder, the person's ask and the phase ride the host's offer, never the call.
+
+## Where it is available, what it needs, what it keeps
+
+```swift
+public static let phases: [AgentPhase] = [.sourcing, .strategizing, .craft, .test]
+public static let requires: [AgentRequirement] = [.internet]
+public static let keeps: String? = "the routes it has used: which owner each project's repository went under, on this Mac only"
+public static let lanes: Int? = 1
+```
+
+- **Every phase, and it reads which.** The host says which phase the call was made in (`context.host.phase`, never a
+  field of the call). A call with no `action` gets what that moment needs:
+
+| Called in | What matters then | The answer (`action` in the answer) |
+|---|---|---|
+| sourcing | Where the project is | `status`: `folder`, `remote`, `checks` |
+| strategizing | What the plan's steps must say | `route`: which owner and `why`, whether it `exists`, whether the name is free, `conventions`, `releaseScript`, `needsWord` |
+| craft | Where the work stands | `status`, as in sourcing |
+| test | Whether what was pushed is what is here, and whether it passed | `verify`: the remote's head against the local head, the head commit's `runs` watched to their end, `checks`, and a failed run's `log` |
+| none (a script, the runner) | | `status` |
+
+- **In sourcing and strategizing it changes nothing.** It lists those phases, which is a promise. An action that
+  changes something (`create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`, `visibility`,
+  `rename`, `delete`) is refused there as `call`, before anything runs, and the refusal names the plan step it belongs
+  in. Called with no phase, it does as asked.
+- **The internet.** A host that reads `requires` leaves it out of a turn while the machine is offline.
+- **One call at a time** (`lanes`): two calls in one folder would race for its git.
+- **What it keeps.** One file, `routes.json`, in the folder the host gives it (`context.host.support`):
+  `{"routes": [{"folder", "host", "owner", "name", "at"}]}`. A route is kept after a create or a push that was read
+  back, and forgotten when its repository is deleted or renamed. With no folder from the host, nothing is kept.
+
+## What a call takes
+
+One tool. Every field is optional.
+
+| Field | For | What it is |
+|---|---|---|
+| `action` | | what is asked; left out, the phase chooses |
+| `host` | any | `github` or `gitlab`; left out, the folder's remote says, and a folder with none goes to GitHub |
+| `owner`, `name` | any | the repository, when it is not the folder's; `name` may be `owner/name`. For `create`: the owner to go under, a name other than the folder's |
+| `description`, `homepage`, `topics` | `create`, `settings` | the repository's own words. `topics` is the whole list |
+| `public` | `create`, `mirror` | `true` makes the new repository public; left out, private |
+| `visibility` | `visibility` | `public`, `private` or `internal` |
+| `to` | `rename`, `mirror` | the new name; the `owner/name` on the other host |
+| `branch` | `pr`, `workflow`, `runs`, `show`, `list` | the branch a pull request comes from, a workflow runs on, runs are of, a file is read at |
+| `base` | `pr` | the branch it goes into; left out, the default branch |
+| `force` | `push` | `true` forces, with a lease, on the person's word |
+| `tag` | `tag`, `release`, `show` | the tag |
+| `title`, `body`, `notes` | `pr`, `release`, `tag` | the title; the body or notes as text, or `notes`, a file in the project that holds them. For `tag`, `title` is the tag's message |
+| `files` | `release` | files the release carries, relative to the project's folder |
+| `number` | `show`, `pr` | a pull request's number |
+| `workflow` | `workflow`, `runs` | a workflow by its file or its name |
+| `run`, `commit`, `watch` | `runs`, `show` | one run by id; a commit's runs and checks; `watch: true` follows a run to its end |
+| `path` | `show` | a file or folder of the repository, read from the host |
+| `what`, `limit` | `list` | `repositories`, `pulls`, `releases`, `tags`, `workflows`; how many (20, at most 100) |
+
+There is no field for a token, a password or a key, and there never will be: the CLI's own login is the login.
+
+## The actions
+
+### To look
+
+| Action | What it answers |
+|---|---|
+| `status` | `folder` (branch, head, subject, origin as the folder writes it, `uncommitted`, `remoteHead`, `inStep`, `ahead`, `behind`), `remote` (the repository as the host says it), `checks` (the head commit's, when it is pushed; else the remote head's) |
+| `owners` | `owners`: per host, who is signed in and the organizations (GitLab: groups) a repository can go under. A host whose CLI is missing or signed out is a fact with its fix, unless it was the only host asked |
+| `list` | `repositories` of an owner; or the repository's `pulls`, `releases`, `workflows`; or `tags` (the folder's and the remote's as one list, with the `convention` read from them) |
+| `show` | `remote`; or with `number` a `pull` (body, files, head commit, commits); with `tag` a `release` and its assets; with `commit` a `commit` and its `checks`; with `path` a `file` (text up to 12,000 characters, or a folder's entries) |
+| `runs` | `runs`, newest first; with `commit` that commit's, and its `checks`; with `run` that `run` and its jobs. A failed run comes with the steps that failed and `log`, the end of what it printed (6,000 characters, whole lines). `watch: true` looks again until nothing is still going or the time for watching is up; in test it is on without being asked |
+| `secrets` | `secrets`: names only. No call reads a value |
+
+### To act
+
+Each acting call answers `did` (what was done, with `checked`, the read that showed it), and the standard's `made`,
+`expected` and `problems`.
+
+- **`create`**: the folder's repository, made and pushed. In order: the folder has a commit; the owner is decided
+  (below) and is one the login can create under; the name is free (a name that is taken is refused, before anything
+  is made); the repository is created, private unless `public: true`; it is read back with the visibility asked; the
+  branch is pushed (the agent's own push, not the CLI's) and read back; the route is kept. A repository made whose
+  push was refused is said as it is: `did` has the repository, `expected` still has the push, and a problem says why
+  the push did not go, with its fix. A folder whose own remote already names a repository the host lacks makes that
+  one.
+- **`push`**: the branch the folder is on, to `origin`. The remote's head is read first (`git ls-remote`): when it is
+  already the local head, nothing is sent. Otherwise `git push origin <branch>` (`-u` when the branch has no
+  upstream), and the remote's head is read again and compared with the local head. A call that names another branch
+  is refused: no branch is made or chosen. With `force: true` and the person's word, `--force-with-lease`; never a
+  bare force. Files not committed are a problem beside the push.
+- **`tag`**: a tag on the head commit, by the repository's own convention (below), pushed by its full name and read
+  back through the tag object to its commit.
+- **`release`**: a release for `tag`. A repository with a release script of its own is refused: it is released by
+  running that script, and nothing is tagged. Otherwise the files and the notes file are checked to be there; the tag
+  is made and pushed first when the remote lacks it; the release is created from the tag that is there
+  (`--verify-tag`), or updated when it exists; it is read back, and each file is read back by name and size. A file
+  that is not there, or not whole, is a problem and stays in `expected`.
+- **`pr`**: a pull request (GitLab: a merge request) from the branch into the default branch or `base`. The open one
+  of that branch is updated in place of opening a second; with nothing to change it is said as it is. Otherwise the
+  branch is pushed first and the pull request opened, titled by the head commit when no `title` is given, then read
+  back open. With `number`, that one is updated. One that is merged or closed is not changed. It never merges.
+- **`workflow`**: starts a workflow on a branch. `gh` does not say which run it started, so the newest run is read
+  before the start and the one after it is found, within a time limit; a run that does not show up is a problem, not
+  a success. On GitLab it starts a pipeline.
+- **`settings`**: `description`, `homepage`, `topics`. Topics the repository has and the list lacks are removed; what
+  already reads as asked is left. Read back field by field.
+- **`mirror`**: every branch and tag to a repository on the other host, made there (private) when it is not, under
+  the same owner name when the login there has it. The mirror is a remote named after its host (`gitlab`, `github`);
+  `origin` is left as it is. Pushed with `--all` and `--tags`, never `--mirror` or a force, and each branch head is
+  read back.
+
+### Only on the person's own words
+
+The permission is read from the ask the host hands over (`context.host.ask`), which no model writes. One rule each:
+
+| Action | The ask must say | Then |
+|---|---|---|
+| `visibility` | the word for the new visibility: public, private or internal | changed, and read back with the CLI's own login (which is said: it is not how a stranger sees it) |
+| `rename` | rename | renamed, read back, and the folder's `origin` written to the new address in the spelling it had |
+| `delete` | delete or remove, and the repository's name, or a part of it no other repository of that owner shares | deleted, and read back gone. The folder and its commits are untouched |
+| `push` with `force` | force | `--force-with-lease` |
+
+With no ask (a script, a test) there is no word, and each is refused as `call`. A repository already seen as asked
+needs no word: nothing changes.
+
+## The owner of a new repository
+
+Read from facts, in a fixed order. A rule that leaves exactly one owner decides, and the answer says why. A rule that
+leaves two or more is not broken by a guess: the call is refused as `call`, listing them. A rule that leaves none
+hands on to the next.
+
+1. The call's `owner`.
+2. The folder's own remote.
+3. The route kept for this folder.
+4. The routes kept for the folders beside it.
+5. The repositories beside it: each folder next to this one that is a git repository whose `origin` is on GitHub or
+   GitLab, read from its own `.git/config` (nothing runs, no host is asked).
+6. With none of those, the login's only owner; a login with organizations is asked which.
+
+## Tags and releases
+
+`TagConvention` reads the tags the folder and the remote have: whether versions carry a `v`; whether tags are
+annotated (most are, or there are none yet); which names move (`latest`, `stable`, `nightly`, `edge`, `current`, or a
+version with numbered builds beside it); whether a taken name gets a number (`v0.4.0-2`); the highest version; the
+next names. A tag already on the head commit is unchanged. A name the repository moves is moved to the head with a
+lease on the tag object it named (`--force-with-lease=refs/tags/<tag>:<object>`). Where the repository numbers its
+builds, a taken build name gets the next number. Anywhere else a taken name is refused with the next ones.
+
+`ReleaseScript` looks for the repository's own way of releasing: `release.sh`, `release`, `release.py`,
+`release.swift`, `release.rb` or `release.js` at the root or under `scripts`, `Scripts`, `script`, `bin` or `tools`; a
+GoReleaser file; a `release:` target in a `Makefile`; a `release` script in `package.json`.
+
+## What a call answers
+
+A `GitResult` in `granite-answer/1`, with no file (`paths: []`). A `create`, while a build is at work:
+
+```json
+{
+  "action": "create", "host": "github", "repository": "mara/tidegauge",
+  "did": [
+    {"kind": "repository", "name": "mara/tidegauge", "state": "created",
+     "checked": "`gh repo view mara/tidegauge --json visibility` answered it, private"},
+    {"kind": "push", "name": "mara/tidegauge@main", "state": "created",
+     "checked": "`git ls-remote origin refs/heads/main` answered aaaaaaa, the local head"}
+  ],
+  "made": [
+    {"kind": "repository", "name": "mara/tidegauge", "state": "unchanged"},
+    {"kind": "push", "name": "mara/tidegauge@main", "state": "unchanged"}
+  ],
+  "expected": [{"kind": "repository", "name": "mara/tidegauge"}, {"kind": "push", "name": "mara/tidegauge@main"}],
+  "remote": {"repository": "mara/tidegauge", "host": "github", "visibility": "private", "defaultBranch": "main",
+             "url": "https://github.com/mara/tidegauge", "empty": true, "archived": false, "fork": false},
+  "notes": ["Created mara/tidegauge on GitHub, private, and pushed main: mara is the only owner this GitHub login has.",
+            "Pushed main to mara/tidegauge: the remote's head is aaaaaaa, the local head."],
+  "problems": [], "paths": [],
+  "format": "granite-answer/1", "agent": {"word": "git"}
+}
+```
+
+- **`did`** is what happened: each thing with its `kind` (`repository`, `push`, `tag`, `release`, `asset`, `pr`, `run`,
+  `settings`, `mirror`), its `name`, its `state` (`created`, `updated`, `unchanged`, `deleted`) and `checked`. It is
+  left out of an answer that only looked.
+- **`made` and `expected`** are the standard's. Each `did` is in `made` by kind and name, with no `path`. The
+  standard's states are about files on this Mac (`written` and `rewritten` each name a file among `paths`), and
+  what git makes is on a host, so a thing created or updated is `unchanged` there (nothing on this Mac changed) and a
+  thing deleted is `removed`. Read `did` for what happened. The mapping lives in one function, `GitResult.made(_:)`,
+  for the day the standard has a state for a thing made outside the machine. A thing asked for and not done stays in
+  `expected` without a `made`, which is how a host measures the call; a thing asked to be gone, and gone, is not in
+  `expected`.
+- **`problems`** kinds: `checks` (a run failed: `log` has the end of what it printed), `watch` (a run was still going
+  when the watching stopped), `unpushed` (in test: what is here is not on the remote), `uncommitted` (changed files
+  beside a push), `reach`, `call`, `device` (by a refusal's kind: after `create`, the push that did not go; in a status, a remote that could not be read),
+  `asset` (a release's file not there or not whole), `run` (a started run that did not show up), `release-script`
+  (beside a tag made in a repository that has one), `settings` (GitLab keeps no homepage), `workflow`, `name` (in a
+  route: the name is taken), `route` (the route could not be kept), `remote` (the folder's `origin` could not be
+  rewritten after a rename).
+- **The facts**, each under its own key and only when the call read it: `folder`, `remote`, `checks`, `route`,
+  `owners`, `repositories`, `pulls`, `pull`, `releases`, `release`, `tags`, `convention`, `workflows`, `runs`, `run`,
+  `log`, `secrets`, `file`, `commit`.
+- **`notes`**: one sentence each, what was done or found first.
+
+## How it refuses
+
+With an `AgentRefusal`: a kind, and reasons that each name the fix. Nothing is retried to hide a failure and nothing
+falls back to another way.
+
+| Kind | When | The fix it names |
+|---|---|---|
+| `device` | `gh` or `glab` is not on the PATH; git is not | `brew install gh`, `brew install glab`, then sign in; `xcode-select --install` |
+| `reach` | The CLI has no login | `gh auth login`, `glab auth login`, in a terminal: the person's to run |
+| `reach` | A call did not answer in its time and was ended; the host is out of reach; the host's side failed | try again when it answers |
+| `reach` | A push refused at the ssh key | the Mac is locked: unlock it and call again. Never switch credentials or change the remote's address |
+| `reach` | git has no login the host takes (https) | `gh auth setup-git`, `glab auth setup-git` |
+| `reach` | The login is not allowed (403); deleting without the `delete_repo` scope | who can grant it; `gh auth refresh -h github.com -s delete_repo` |
+| `reach` | A change exited clean and its read-back disagrees | look at the host, then call again: it is not said to be done |
+| `call` | Which owner; a name that is taken; an acting call in a phase that changes nothing; a guarded action without the person's word; a branch that is not the folder's; a rejected push; a tag that is out; a release in a repository with its own script | each says what to give or do |
+| `input` | A file that is not there; a name no host takes; an action it does not have | give one that is |
+
+## The commands it runs
+
+Every process goes through one door, `CommandRunning`. `ProcessRunner` finds the tool by name on the PATH of the
+environment it was started with (no path is built in), passes that environment on as it came, adds
+`GH_PROMPT_DISABLED=1`, `GH_NO_UPDATE_NOTIFIER=1`, `GH_PAGER=cat`, `NO_PROMPT=1`, `GIT_TERMINAL_PROMPT=0`,
+`GIT_PAGER=cat`, `PAGER=cat`, `NO_COLOR=1`, closes standard input, and ends a child that does not answer in its time.
+
+Time limits (`GitLimits`): 60 seconds for a call, 300 for a push or an upload, 600 for watching runs with 5 between
+looks, 20 for a started run or a pushed commit's run to show up.
+
+The folder's own git: `rev-parse`, `symbolic-ref`, `log -1`, `config --get remote.<name>.url` (the address as the
+folder writes it), `status --porcelain`, `ls-remote <remote> <ref>` (a tag with its `^{}` beside it), `for-each-ref`,
+`cat-file -e`, `rev-list --left-right --count`, `push`, `tag`, `remote add`, `remote set-url` (after a rename only). It never
+fetches, pulls, commits, checks out or resets.
+
+| | GitHub (`gh`) | GitLab (`glab`) |
+|---|---|---|
+| Who is signed in | `api user --jq .login`, `api user/orgs --paginate --jq .[].login` | `api user`, `api groups?min_access_level=30&per_page=100` |
+| A repository | `repo view <o/n> --json …` | `api projects/<o%2Fn>` |
+| An owner's repositories | `repo list <owner> --limit N --json …` | `api groups/<g>/projects?…`, `api users/<u>/projects?…` |
+| Create | `repo create <o/n> --private [--description] [--homepage] [--source . --remote origin]` | `repo create <o/n> --private --skipGitInit [--description]`, then `git remote add` |
+| Checks of a commit | `api repos/<o/n>/commits/<sha>/check-runs`, `…/status` | `api projects/<id>/pipelines?sha=<sha>` |
+| Runs | `run list -R <o/n> --limit N --json … [--commit] [--workflow] [--branch]`, `run view <id> -R <o/n> --json …,jobs` | `api projects/<id>/pipelines?…`, `…/pipelines/<id>`, `…/pipelines/<id>/jobs` |
+| A failed run's log | `run view <id> -R <o/n> --log-failed` | `ci trace <job id> -R <o/n>`, for each failed job |
+| Pull requests | `pr list`, `pr view <n> --json …`, `pr create --base --head --title (--body\|--body-file)`, `pr edit` | `api …/merge_requests…`, `mr create --source-branch --target-branch --title --description --yes`, `mr update` |
+| Releases | `release list`, `release view <tag> --json …`, `release create <tag> <files> --title --verify-tag (--notes\|--notes-file)`, `release edit`, `release upload --clobber` | `api …/releases…`, `release create <tag> <files> --name (--notes\|--notes-file)` |
+| Workflows | `workflow list --json …`, `workflow run <w> -R <o/n> --ref <branch>` | the one pipeline file; `ci run -b <branch> -R <o/n>` |
+| Secret names | `secret list -R <o/n> --json name` | `api graphql -f query=…ciVariables { nodes { key } }…` (the list that answers values is never asked) |
+| Settings | `repo edit <o/n> [--description] [--homepage] [--add-topic] [--remove-topic]` | `api -X PUT projects/<id> -f description=… -f topics=a,b` |
+| Visibility | `repo edit <o/n> --visibility <v> --accept-visibility-change-consequences` | `api -X PUT projects/<id> -f visibility=<v>` |
+| Rename | `repo rename <new> -R <o/n> --yes` | `api -X PUT projects/<id> -f name=<new> -f path=<new>` |
+| Delete | `repo delete <o/n> --yes` | `repo delete <o/n> --yes` |
+| A commit, a file | `api repos/<o/n>/commits/<ref>`, `api repos/<o/n>/contents/<path>?ref=` | `api …/repository/commits/<ref>`, `…/repository/files/<path>?ref=`, `…/repository/tree?…` |
+| How a remote is written | `config get git_protocol -h github.com` | `config get git_protocol` |
+
+Watching is the agent's own: it reads `run list` or `run view` again until nothing is going or its time is up. It
+does not use `gh run watch`, whose time it cannot bound, or `glab ci view`, which needs a terminal.
+
+**GitLab was written from the documentation and has never run against GitLab.** See [TESTING.md](../TESTING.md).
+
+## Lifting GitCore
+
+```swift
+import GitCore
+
+let git = GitRun(runner: ProcessRunner(), routes: Routes(support: "/path/to/a/folder/of/its/own"))
+let outcome = try await git.run(GitRequest(ask: "put this on GitHub", directory: "/path/to/project", moment: .craft, action: .create))
+```
+
+`GitRun.run` answers a `GitOutcome` or throws a `GitError` (a kind and reasons). Any `CommandRunning` stands in for
+the tools; `RecordedRunner` is one over recorded answers, keyed by command line (the longest key that is the command
+or begins it wins; several answers for one key come in order):
+
+```swift
+let recorded = RecordedRunner()
+    .on("git ls-remote origin refs/heads/main", out: "…\trefs/heads/main\n")
+    .on("gh repo view tidewater/tidegauge --json", out: "{…}")
+```
+
+The agent reads recorded answers from a file when `GIT_RECORDED` names one (a JSON list of
+`{"command", "directory", "status", "out", "err", "ending"}`), which is how its own tests and a Mac with no CLI call
+it.
+
+## Testing it
+
+```
+swift test                                                   # every action over recorded answers; the agent's record, schema, guide and calls
+GIT_BUILD=1 swift test --filter GitBuildTests                # installed with Granite's AgentInstaller, called over the wire (gated)
+GIT_STAND=<the stand folder> swift test --filter GitStandTests   # the real agent against stand-in gh and glab (gated)
+GIT_LIVE=1 swift test --filter GitLiveTests                  # GitHub itself: makes one private repository (gated; read TESTING.md first)
+```
+
+What each pins, and what was run, is in [TESTING.md](../TESTING.md).

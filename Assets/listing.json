@@ -1,0 +1,20 @@
+{
+  "name": "Git",
+  "tagline": "A project's repository on GitHub or GitLab, in any phase of a turn: where it stands, where it would go, and putting it there through gh or glab, each thing read back before it is said to be done.",
+  "category": "developer",
+  "keywords": [
+    "git",
+    "github",
+    "gitlab",
+    "push",
+    "release",
+    "pull request",
+    "ci",
+    "gh",
+    "glab"
+  ],
+  "platforms": [
+    "macOS 26"
+  ],
+  "license": "MIT"
+}
