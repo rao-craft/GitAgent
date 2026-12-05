@@ -1,0 +1,39 @@
+[
+ {
+  "command": "git rev-parse --is-inside-work-tree",
+  "out": "true\n"
+ },
+ {
+  "command": "git symbolic-ref --short -q HEAD",
+  "out": "main\n"
+ },
+ {
+  "command": "git rev-parse -q --verify HEAD",
+  "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+ },
+ {
+  "command": "git log -1 --format=%s",
+  "out": "Scale the reading\n"
+ },
+ {
+  "command": "git status --porcelain",
+  "out": ""
+ },
+ {
+  "command": "git for-each-ref refs/tags",
+  "out": "v0.1.0\ttag\teeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\nv0.2.0\ttag\teeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"
+ },
+ {
+  "command": "git config --get remote.origin.url",
+  "out": "git@github.com:tidewater/tidegauge.git\n"
+ },
+ {
+  "command": "git config --get branch.main.remote",
+  "out": "origin\n"
+ },
+ {
+  "command": "gh",
+  "status": 127,
+  "ending": "missing"
+ }
+]
