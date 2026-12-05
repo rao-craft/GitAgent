@@ -149,7 +149,9 @@
       "type" : "string"
     }
   },
-  "required" : [],
+  "required" : [
+
+  ],
   "title" : "What git takes (craft-agent/1)",
   "type" : "object"
 }
