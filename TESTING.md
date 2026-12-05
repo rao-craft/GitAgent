@@ -16,7 +16,7 @@ The first run against GitLab is a test: expect to correct flags and formats.
 swift test                                                       # every action over recorded answers, and the agent
 GIT_BUILD=1 swift test --filter GitBuildTests                    # installed with Granite's AgentInstaller, called over the wire (gated)
 GIT_STAND=<the stand folder> swift test --filter GitStandTests   # the real agent against stand-in gh and glab (gated)
-GIT_LIVE=1 swift test --filter GitLiveTests                      # GitHub itself (gated; not run, see below)
+GIT_LIVE=1 swift test --filter GitLiveTests                      # GitHub itself (gated: it makes a repository; see below)
 ```
 
 What it pins:
@@ -117,10 +117,11 @@ nothing written in the project; a refusal crossing as `call`.
 
 *2026-12-05*: `GIT_STAND` passed: 5 tests, 18 s.
 
-*Not run*: `GIT_LIVE=1`. It is written and has never been run. It makes one PRIVATE repository named
-`craft-parity-<stamp>` under the person `gh` is signed in as, pushes one commit, reads both back, checks that a second
-create is refused, and prints the repository's name and the command that deletes it. It deletes nothing. Until it
-has run, nothing here has been done on GitHub itself by this agent: what is known of `gh` is its help, its formats
-read from public repositories, and the stand-in built from them.
+*2026-12-05*: `GIT_LIVE=1` passed once (20 s). It made one PRIVATE repository named `craft-parity-<stamp>` under
+the person `gh` is signed in as, pushed one commit, read both back (the remote's head is the local head, the
+repository answers private), was refused a second create, and printed the repository's name and the command that
+deletes it. It deleted nothing. Seen on GitHub itself in that run: `owners`, `create`, `push` and the read-back.
+Everything else is known from `gh`'s help, its formats read from public repositories, and the stand-in built from
+them. GitLab has never been run against GitLab.
 
 Setup: macOS 27, Swift 6.4.2, `gh` 2.103.3, no `glab`.
