@@ -174,8 +174,11 @@ extension GitRun {
             outcome.note("\(ref.full) has no runs\(request.commit.map { " for \(Self.short($0))" } ?? "").")
             return outcome
         }
-        // The newest run is the one a person means by "the run": its failure is explained; an older one is listed.
-        try await conclude(&outcome, client, ref, runs: Array(runs.prefix(1)), timedOut: timedOut, commit: request.commit)
+        // The newest commit's runs are what a person means by "the run": a push starts one run per workflow, often in the
+        // same second, so a failure among them is explained, whichever is newest. Runs of older commits are listed.
+        let newest = runs[0].commit
+        let latest = newest == nil ? Array(runs.prefix(1)) : runs.filter { $0.commit == newest }
+        try await conclude(&outcome, client, ref, runs: latest, timedOut: timedOut, commit: request.commit)
         if runs.count > 1 { outcome.note("\(runs.count) runs listed, newest first.") }
         return outcome
     }

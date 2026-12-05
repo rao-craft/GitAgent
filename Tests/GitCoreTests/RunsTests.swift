@@ -10,13 +10,26 @@ final class RunsTests: XCTestCase {
     func log(_ id: Int) -> String { "gh run view \(id) -R tidewater/tidegauge --log-failed" }
 
     func testRunsAreListedNewestFirst() async throws {
-        let runner = RecordedRunner().folder().on(list, out: Said.runs(Said.run(72), Said.run(71, conclusion: "failure")))
+        let runner = RecordedRunner().folder().on(list, out: Said.runs(Said.run(72), Said.run(71, conclusion: "failure", sha: Sha.b)))
         let outcome = try await gitRun(runner).run(GitRequest(directory: folder, action: .runs))
         XCTAssertTrue(runner.lines.contains("gh run list -R tidewater/tidegauge --limit 10 --json databaseId,workflowName,displayTitle,status,conclusion,headBranch,headSha,event,createdAt,url"))
         XCTAssertEqual(outcome.runs?.map(\.id), [72, 71])
-        XCTAssertNil(outcome.log, "the newest run passed: an older failure is listed, not explained")
+        XCTAssertNil(outcome.log, "the newest commit's run passed: an older commit's failure is listed, not explained")
         XCTAssertTrue(outcome.problems.isEmpty)
         XCTAssertTrue(outcome.notes.contains("2 runs listed, newest first."))
+    }
+
+    func testAFailedRunOfTheNewestCommitIsExplainedThoughAnotherRunOfItIsNewer() async throws {
+        // One push starts a run per workflow, often in the same second: the one that failed is "the run" a person means.
+        let runner = RecordedRunner().folder()
+            .on(list, out: Said.runs(Said.run(72, workflow: "Tests"), Said.run(71, conclusion: "failure", workflow: "Listing")))
+            .on(view(71), out: Said.run(71, conclusion: "failure", workflow: "Listing", jobs: Said.failedJobs))
+            .on(log(71), out: Said.failedLog)
+        let outcome = try await gitRun(runner).run(GitRequest(directory: folder, action: .runs))
+        XCTAssertTrue(outcome.notes.contains("Runs: Tests 72 success, Listing 71 failure."))
+        XCTAssertTrue(try XCTUnwrap(outcome.log).contains("AssertionError: 4.2 != 0.42"))
+        XCTAssertEqual(outcome.problems.map(\.kind), ["checks"])
+        XCTAssertTrue(outcome.problems[0].text.contains("Listing 71 failed at build › Run tests"))
     }
 
     func testAFailedRunComesWithItsFailedStepAndTheEndOfItsLog() async throws {
