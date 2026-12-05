@@ -126,6 +126,25 @@ final class WorkTests: XCTestCase {
         XCTAssertTrue(outcome.notes[0].contains("`origin` is as it was"))
     }
 
+    func testANameThatHoldsItsOwnerIsTheWholePathAndTheOwnerIsNotPutBeforeItAgain() async throws {
+        let runner = RecordedRunner().folder()
+            .on("git config --get remote.gitlab.url", in: folder, status: 1)
+            .on("glab api user", out: "{\"username\":\"mara\"}\n")
+            .on("glab api groups?min_access_level=30&per_page=100", out: "[{\"full_path\":\"tidewater\"}]\n")
+            .on("glab api projects/tidewater%2Ftidegauge", status: 1, err: "ERROR: GET https://gitlab.com/api/v4/projects/tidewater%2Ftidegauge: 404 {message: 404 Project Not Found}.\n")
+            .on("glab api projects/tidewater%2Ftidegauge", out: Said.project(full))
+            .on("glab repo create \(full)", out: "✓ Created repository tidewater / tidegauge on GitLab: https://gitlab.com/tidewater/tidegauge\n")
+            .on("git remote add gitlab").on("git push gitlab")
+            .on("git for-each-ref refs/heads", out: "main\t\(Sha.a)\n")
+            .on("git ls-remote gitlab refs/heads/*", out: "\(Sha.a)\trefs/heads/main\n")
+            .on("git ls-remote gitlab refs/tags/*", out: "")
+        let outcome = try await gitRun(runner).run(GitRequest(directory: folder, action: .mirror, host: .gitlab, name: full))
+        XCTAssertTrue(runner.lines.contains("glab repo create \(full) --private --skipGitInit"))
+        XCTAssertTrue(runner.lines.contains("git remote add gitlab git@gitlab.com:tidewater/tidegauge.git"))
+        XCTAssertFalse(runner.lines.contains { $0.contains("tidewater/tidewater") || $0.contains("tidewater%2Ftidewater") }, "the owner is not put before a name that holds it")
+        XCTAssertEqual(outcome.repository, full)
+    }
+
     func testAMirrorWhoseHeadsDoNotReadBackIsNotSaidToBeDone() async throws {
         let runner = RecordedRunner().folder()
             .on("git config --get remote.gitlab.url", in: folder, out: "git@gitlab.com:tidewater/tidegauge.git\n")

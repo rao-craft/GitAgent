@@ -210,12 +210,16 @@ extension GitRun {
         let existingRemote = try await local.address(of: remoteName)
 
         let target: RepoRef
-        if let to = request.to, let named = RepoRef(full: to, host: host) {
+        // A `name` that holds a slash is the whole `owner/name`, as `to` is and as every other action reads it. Put
+        // after the owner again it made `tidewater/tidewater/tidelib`: on GitLab, a project in a group of the same name.
+        let whole = request.to ?? request.name.flatMap { $0.contains("/") ? $0 : nil }
+        if let whole, let named = RepoRef(full: whole, host: host) {
             target = named
         } else if request.to == nil, request.owner == nil, request.name == nil, let existingRemote, let named = RepoRef(remote: existingRemote), named.host == host {
             target = named
         } else {
             let name = request.to ?? request.name ?? origin?.name ?? URL(fileURLWithPath: local.directory).lastPathComponent
+            guard !name.contains("/") else { throw GitError.input("`name` reads \(name): a repository is `name`, or `owner/name`.") }
             let owner: String
             if let asked = request.owner {
                 owner = asked
