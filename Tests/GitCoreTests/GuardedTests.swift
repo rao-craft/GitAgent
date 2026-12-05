@@ -199,4 +199,15 @@ final class GuardedTests: XCTestCase {
         XCTAssertTrue(PersonWords("delete the a-b one.").names("a-b", among: []), "a whole name counts however short")
         XCTAssertFalse(PersonWords("delete io").names("io-kit", among: []), "a part shorter than three letters names nothing")
     }
+
+    func testAWordSaidAsAThingNotToDoDoesNotAsk() {
+        XCTAssertFalse(PersonWords("Do not delete harbor-notes.").saysDelete)
+        XCTAssertFalse(PersonWords("push it, don't force it").saysForce)
+        XCTAssertFalse(PersonWords("fix the readme without renaming anything").saysRename)
+        XCTAssertFalse(PersonWords("it is not public yet; keep it so").says(.public))
+        XCTAssertFalse(PersonWords("I said not to remove it").saysDelete)
+        XCTAssertTrue(PersonWords("It is not needed any more: delete harbor-notes").saysDelete, "a `not` about something else")
+        XCTAssertTrue(PersonWords("don't rename it, delete it").saysDelete, "the other one is asked for")
+        XCTAssertTrue(PersonWords("make it public.").says(.public))
+    }
 }

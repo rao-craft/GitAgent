@@ -22,8 +22,22 @@ public struct PersonWords: Sendable, Equatable {
     }
 
     /// Whether a word of the ask begins with one of `stems` ("delet" hears delete, deleted, deleting).
+    /// A word said as a thing NOT to do does not ask for it: "delete it" asks, "do not delete it" does not.
     public func says(_ stems: [String]) -> Bool {
-        words.contains { word in stems.contains { word.hasPrefix($0) } }
+        let said = words
+        return said.indices.contains { index in stems.contains { said[index].hasPrefix($0) } && !Self.negated(said, before: index) }
+    }
+
+    /// Whether the word at `index` is told not to be done: "not", "never" or "without" right before it, "not to"
+    /// before it, or a shortened "n't" ("don't", "won't", "shouldn't").
+    static func negated(_ said: [String], before index: Int) -> Bool {
+        guard index >= 1 else { return false }
+        let one = said[index - 1]
+        let two = index >= 2 ? said[index - 2] : ""
+        if ["not", "never", "without", "dont", "wont", "cannot"].contains(one) { return true }
+        if one == "t", ["don", "won", "shouldn", "mustn", "can", "didn", "doesn", "wouldn"].contains(two) { return true }
+        if ["to", "ever", "yet"].contains(one), ["not", "never"].contains(two) { return true }
+        return false
     }
 
     public var saysForce: Bool { says(["force", "forcing"]) }
@@ -31,7 +45,10 @@ public struct PersonWords: Sendable, Equatable {
     public var saysDelete: Bool { says(["delet", "remov"]) }
 
     /// Whether the ask says the visibility a repository is to be given.
-    public func says(_ visibility: GitVisibility) -> Bool { words.contains(visibility.rawValue) }
+    public func says(_ visibility: GitVisibility) -> Bool {
+        let said = words
+        return said.indices.contains { said[$0] == visibility.rawValue && !Self.negated(said, before: $0) }
+    }
 
     /// The parts of a repository's name a person might say: the pieces between its dashes, dots and underscores,
     /// three letters or longer.
