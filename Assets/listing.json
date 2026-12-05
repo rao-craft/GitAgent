@@ -1,6 +1,6 @@
 {
   "name": "Git",
-  "tagline": "A project's repository on GitHub or GitLab, in any phase of a turn: where it stands, where it would go, and putting it there through gh or glab, each thing read back before it is said to be done.",
+  "tagline": "A project's repository on GitHub or GitLab: where it stands, where it should go, and getting it there, each step read back.",
   "category": "developer",
   "keywords": [
     "git",
@@ -10,11 +10,17 @@
     "release",
     "pull request",
     "ci",
-    "gh",
-    "glab"
+    "gh"
   ],
   "platforms": [
     "macOS 26"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "illustrations": [
+    {
+      "path": "Assets/illustrations/what-you-get.png",
+      "alt": "A Craft reply: tidewater/tidebook created private and main pushed, each read back from GitHub, beside a card of the two repositories beside the folder, both under tidewater.",
+      "caption": "Git puts a project where its neighbours are, and reads every step back."
+    }
+  ]
 }
