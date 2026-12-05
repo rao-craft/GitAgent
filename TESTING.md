@@ -115,7 +115,7 @@ commands in 33 shapes are not reproduced.
 the route; a `create` over the wire answering what it did and keeping its route in the folder the host gave it, with
 nothing written in the project; a refusal crossing as `call`.
 
-*2026-12-05*: `GIT_STAND` passed: 5 tests, 41 s.
+*2026-12-05*: `GIT_STAND` passed: 5 tests, 18 s.
 
 *Not run*: `GIT_LIVE=1`. It is written and has never been run. It makes one PRIVATE repository named
 `craft-parity-<stamp>` under the person `gh` is signed in as, pushes one commit, reads both back, checks that a second
