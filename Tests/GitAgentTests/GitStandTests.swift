@@ -146,8 +146,12 @@ final class GitStandTests: XCTestCase {
 
     func testTheStandInsAreTheToolsOnThePath() throws {
         let stand = try stand()
+        // A run finds the tools the stand builds outside its own folder (`standenv.tools()`: launchers and compiled
+        // programs, no source), so the stand-in on the PATH is in that folder, not in the stand's own bin/.
+        let built = try Stand.sh(["/usr/bin/python3", "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import standenv; print(standenv.tools())", stand.folder.path],
+                                 in: stand.work, environment: ProcessInfo.processInfo.environment).trimmingCharacters(in: .whitespacesAndNewlines)
         for tool in ["gh", "glab"] {
-            XCTAssertEqual(ToolFinder.find(tool, path: stand.environment["PATH"]), stand.folder.appendingPathComponent("bin/\(tool)").path, "\(tool) is the stand-in")
+            XCTAssertEqual(ToolFinder.find(tool, path: stand.environment["PATH"]), built + "/bin/\(tool)", "\(tool) is the stand-in")
         }
     }
 
