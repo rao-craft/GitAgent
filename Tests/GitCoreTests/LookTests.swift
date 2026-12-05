@@ -54,6 +54,21 @@ final class LookTests: XCTestCase {
         XCTAssertTrue(runner.lines.contains { $0.hasPrefix("gh repo list mara --limit 100 ") }, "never more than 100")
     }
 
+    func testWithNoOwnerOrRemoteTheFoldersBesideItNameWhoseRepositoriesAreListed() async throws {
+        let parent = try scratch("list")
+        defer { try? FileManager.default.removeItem(at: parent) }
+        try sibling("tidegauge", origin: "git@github.com:tidewater/tidegauge.git", under: parent)
+        try sibling("harbor-notes", origin: "https://github.com/tidewater/harbor-notes.git", under: parent)
+        let folder = parent.appendingPathComponent("tidelib")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let runner = RecordedRunner().signedIn("mara", orgs: ["tidewater"]).folder(folder.path, origin: nil, upstream: false)
+            .on("gh repo list tidewater", out: "[]\n")
+        let outcome = try await gitRun(runner).run(GitRequest(directory: folder.path, action: .list))
+        XCTAssertTrue(runner.lines.contains { $0.hasPrefix("gh repo list tidewater ") }, "the owner the folders beside it use, not the login's")
+        XCTAssertFalse(runner.lines.contains { $0.hasPrefix("gh repo list mara") })
+        XCTAssertTrue(outcome.notes.contains("tidewater: the 2 repositories beside this folder are all under tidewater (GitHub); signed in as mara."))
+    }
+
     func testPullsReleasesWorkflowsAndTagsAreListed() async throws {
         let runner = RecordedRunner().folder()
             .on("gh pr list -R tidewater/tidegauge", out: "[" + Said.pull(1, title: "Harmonic fit", head: "harmonics") + "]\n")

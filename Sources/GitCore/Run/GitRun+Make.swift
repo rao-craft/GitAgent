@@ -35,6 +35,15 @@ extension GitRun {
             }
             ref = RepoRef(host: decision.host, owner: decision.owner, name: name)
             why = decision.why
+            // The call's owner wins; when the folder's own routing names another, the answer says so.
+            if request.owner != nil {
+                let near = routes?.near(local.directory) ?? (own: [], beside: [])
+                if let nearer = try? OwnerRouting.local(OwnerRouting.Facts(host: request.host, own: near.own, beside: near.beside,
+                                                                           siblings: Siblings.read(beside: local.directory))),
+                   nearer.owner.lowercased() != decision.owner.lowercased() {
+                    outcome.note("The call named \(decision.owner), and \(nearer.why): this folder's work goes to \(nearer.owner) by everything else here.")
+                }
+            }
         }
         outcome.host = ref.host
         outcome.repository = ref.full

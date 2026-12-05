@@ -57,6 +57,16 @@ final class CreateTests: XCTestCase {
         XCTAssertEqual(routes.all().map(\.owner), ["mara"], "the route is kept once the push is read back")
     }
 
+    func testTheOwnerTheCallNamesWinsAndTheAnswerSaysWhereTheFoldersBesideItGo() async throws {
+        try sibling("tidegauge", origin: "git@github.com:tidewater/tidegauge.git", under: parent)
+        let runner = RecordedRunner().signedIn("mara", orgs: ["tidewater"])
+        let folder = try project("tidelib", into: runner)
+        goesThrough(runner, "mara/tidelib", in: folder)
+        let outcome = try await gitRun(runner).run(GitRequest(directory: folder, action: .create, owner: "mara"))
+        XCTAssertEqual(outcome.repository, "mara/tidelib", "a field the call fills wins")
+        XCTAssertTrue(outcome.notes.contains("The call named mara, and the repository beside this folder is under tidewater (GitHub): this folder's work goes to tidewater by everything else here."))
+    }
+
     func testPublicOnlyWhenTheCallSaysSo() async throws {
         let runner = RecordedRunner().signedIn("mara", orgs: [])
         let folder = try project("harbor-notes", into: runner)

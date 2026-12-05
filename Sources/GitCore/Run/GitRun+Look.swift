@@ -32,12 +32,23 @@ extension GitRun {
         case .repositories:
             var origin: RepoRef?
             if let local, let address = try await local.address() { origin = RepoRef(remote: address) }
-            let host = request.host ?? origin?.host ?? .github
+            // With no owner and no remote, the folder's owner is routed as `create` routes it (the routes kept for it and
+            // the folders beside it), so a list with nothing named shows where this folder's work goes, not only the login's.
+            var routed: OwnerRouting.Decision?
+            if request.owner == nil, origin == nil, let local {
+                let near = routes?.near(local.directory) ?? (own: [], beside: [])
+                routed = try? OwnerRouting.local(OwnerRouting.Facts(host: request.host, own: near.own, beside: near.beside,
+                                                                    siblings: Siblings.read(beside: local.directory)))
+            }
+            let host = request.host ?? origin?.host ?? routed?.host ?? .github
             let client = client(host)
             // GitLab lists a person's projects and a group's by different routes, so who is signed in is asked there.
             let user = request.owner == nil && origin == nil || host == .gitlab ? try await client.account().user : nil
-            guard let owner = request.owner ?? (origin?.host == host ? origin?.owner : nil) ?? user else {
+            guard let owner = request.owner ?? (origin?.host == host ? origin?.owner : nil) ?? routed?.owner ?? user else {
                 throw GitError.call("Whose repositories? Say the owner with `owner`.")
+            }
+            if let routed, routed.owner == owner {
+                outcome.note("\(owner): \(routed.why)\(user.map { $0.lowercased() == owner.lowercased() ? "" : "; signed in as \($0)" } ?? "").")
             }
             let repos = try await client.repos(owner: owner, user: user, limit: request.count)
             outcome.host = host
