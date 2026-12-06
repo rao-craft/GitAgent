@@ -23,9 +23,9 @@ final class LoginTests: XCTestCase {
     override func setUpWithError() throws { support = try scratch("git-signin") }
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: support) }
 
-    func run(_ runner: RecordedRunner, token: String? = nil, signin: Double = 20) -> GitRun {
-        GitRun(runner: runner, signins: Signins(support: support.path),
-               limits: GitLimits(call: 5, push: 5, watch: 0, poll: 0, appear: 0, signin: signin), token: { name in name == "GH_TOKEN" || name == "GITLAB_TOKEN" ? token : nil })
+    func run(_ runner: RecordedRunner, token: String? = nil, signin: Double = 20) -> HeldRun {
+        HeldRun(GitRun(runner: runner, signins: Signins(support: support.path),
+                       limits: GitLimits(call: 5, push: 5, watch: 0, poll: 0, appear: 0, signin: signin), token: { name in name == "GH_TOKEN" || name == "GITLAB_TOKEN" ? token : nil }))
     }
 
     func login(_ host: GitHost? = nil) -> GitRequest { GitRequest(directory: folder, moment: .craft, action: .login, host: host) }
@@ -324,7 +324,7 @@ final class LoginTests: XCTestCase {
 
     func testWithNoFolderFromTheHostTheSignInRunsAndNothingIsKept() async throws {
         let runner = RecordedRunner().on(status, status: 1, err: Said.authSignedOut).onStart(web, out: Said.webSignin, pid: 510)
-        let run = GitRun(runner: runner, limits: GitLimits(call: 5, push: 5, watch: 0, poll: 0, appear: 0))
+        let run = HeldRun(GitRun(runner: runner, limits: GitLimits(call: 5, push: 5, watch: 0, poll: 0, appear: 0)))
         let outcome = try await run.run(GitRequest(action: .login))
         XCTAssertEqual(outcome.signin?.state, .waiting)
         XCTAssertEqual(outcome.signin?.code, "WDJB-MJHT")

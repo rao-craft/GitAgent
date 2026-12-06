@@ -47,6 +47,13 @@ public struct GitResult: AgentAnswer, Equatable {
     public var expected: [AgentExpected]
     public var problems: [AgentProblem]
 
+    /// Its keys, named so the tests hold the core's parts (`GitAnswerKey`) to them; the synthesized coding reads and
+    /// writes them as before, in this order.
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case paths, action, host, repository, folder, remote, checks, route, owners, repositories, pulls, pull, releases, release, tags
+        case convention, workflows, runs, run, log, secrets, file, commit, cli, signin, interactions, did, notes, made, expected, problems
+    }
+
     public init(_ outcome: GitOutcome) {
         action = outcome.action
         host = outcome.host

@@ -4,7 +4,7 @@
   "description" : "Every field a call to git may give; `directory` is Craft's, never the model's.",
   "properties" : {
     "action" : {
-      "description" : "what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`; on this Mac, `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back",
+      "description" : "what is asked; left out, the phase's default. On this Mac: `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete`",
       "enum" : [
         "status",
         "owners",
@@ -104,7 +104,7 @@
       "type" : "integer"
     },
     "tag" : {
-      "description" : "the tag, as this repository writes its tags (`v1.2.0`): for `tag` and `release`, and for `show` to read a release",
+      "description" : "the tag, as this repository writes its tags (`v1.2.0`): for `tag` and `release`, and for `show` to read a release; `list` with `what: tags` says how they are written and the next",
       "type" : "string"
     },
     "title" : {

@@ -1,7 +1,8 @@
 //  WHAT: One call, from what was asked to what is answered. It reads the moment the call was made in: with no action
 //        it does what that moment needs (where the folder stands while a turn gathers and while it works, the route
-//        a plan needs while one is written, what was pushed read back while the work is checked), and an action that
-//        changes something is refused while nothing may change.
+//        a plan needs while one is written, what was pushed read back while the work is checked: `GitMoment.bare`),
+//        and an action that changes something is refused while nothing may change. Each is handed only the fields it
+//        reads (`GitAction.reads`, `GitDefault.reads`).
 //  IN:   GitRequest: the action and its fields, the folder, the person's own words, the moment.
 //  OUT:  GitOutcome: the facts read, what was done with how each was read back, what was asked, what was done only
 //        in part. A call that cannot be answered throws a GitError that names its fix.
@@ -34,16 +35,20 @@ public struct GitRun: Sendable {
 
     public func run(_ request: GitRequest) async throws -> GitOutcome {
         guard let action = request.action else {
-            // No action: what the moment needs.
-            switch request.moment {
-            case .strategizing: return try await route(request)
-            case .test: return try await verify(request)
-            case .sourcing, .craft, nil: return try await status(request)
+            // No action: what the moment needs (with no moment, where the folder stands), with the fields it reads.
+            let bare = request.moment?.bare ?? .status
+            let request = request.reading(bare.reads)
+            switch bare {
+            case .status: return try await status(request)
+            case .route: return try await route(request)
+            case .verify: return try await verify(request)
             }
         }
         if action.acts, let moment = request.moment, !moment.changes {
             throw GitError.call("`\(action.rawValue)` changes something, and nothing changes while a turn is \(moment.rawValue). Put it in the plan as a step (\(Self.step(action))), and call it when that step is carried out.")
         }
+        // Only the fields the action reads reach it: what it declares it reads is what it is handed.
+        let request = request.reading(action.reads)
         switch action {
         case .status: return try await status(request)
         case .owners: return try await owners(request)

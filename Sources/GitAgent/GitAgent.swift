@@ -1,7 +1,9 @@
 //  WHAT: The repository a project lives in on GitHub or GitLab, as a Granite agent package. A call says what it wants
-//        (`action`) and what with; left without one, it does what the phase of the turn needs. Everything goes through
-//        the host's own CLI (`gh`, `glab`) and the folder's own git, and everything it does is read back before it is
-//        said to be done.
+//        (`action`) and what with; left without one, it does what the phase of the turn needs. Each action is declared
+//        to the host (`actions`, read off the run's own tables in `GitActions`): whether it acts, the fields it reads
+//        and requires, what it makes, the keys its answer gives, and the phases it is the default in. Everything goes
+//        through the host's own CLI (`gh`, `glab`) and the folder's own git, and everything it does is read back before
+//        it is said to be done.
 //  IN:   Input: the action and its fields. Beside it, from the host: the folder it works in, the person's ask, the
 //        phase of its work the call was made in, a folder of the agent's own for the routes and the sign-ins it keeps,
 //        and the tokens the host holds for it (`GH_TOKEN`, `GITLAB_TOKEN`), by name.
@@ -96,7 +98,7 @@ public struct GitAgent: GraniteAgentPackage {
     public static let word = "git"
     public static let summary = "the repository this project lives in on GitHub or GitLab, in any phase: where the folder stands, the route a plan needs, and the work itself (create, push, tag, release, pull request, workflow, settings, mirror) through the host's own CLI, each thing read back before it is said to be done; it installs that CLI and signs it in too."
     public static let fields = [
-        "action": "what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`; on this Mac, `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back",
+        "action": "what is asked; left out, the phase's default. On this Mac: `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete`",
         "host": "`github` or `gitlab`, and for `setup` and `login` which CLI; left out, the folder's remote says, and a folder with none goes to GitHub",
         "owner": "the person or organization the repository is under; give it when the answer asked which, or to look at a repository that is not the folder's",
         "name": "the repository's name, or `owner/name`; for `create`, a name other than the folder's own",
@@ -107,7 +109,7 @@ public struct GitAgent: GraniteAgentPackage {
         "branch": "a branch: for `pr`, the branch it comes from; for `workflow`, `runs` and `show` with `path`, the branch read; `push` always sends the branch the folder is on",
         "base": "for `pr`, the branch it goes into; left out, the default branch",
         "force": "true forces a `push`, always with a lease, and only when the person's own words say force",
-        "tag": "the tag, as this repository writes its tags (`v1.2.0`): for `tag` and `release`, and for `show` to read a release",
+        "tag": "the tag, as this repository writes its tags (`v1.2.0`): for `tag` and `release`, and for `show` to read a release; `list` with `what: tags` says how they are written and the next",
         "title": "a pull request's or a release's title; for `tag`, the tag's message",
         "body": "a pull request's body or a release's notes, as text",
         "notes": "a file in the project that holds the pull request's body or the release's notes, instead of `body`",
@@ -126,13 +128,12 @@ public struct GitAgent: GraniteAgentPackage {
     public static let guide = """
         Tag git for the repository this project lives in on GitHub (through `gh`) or GitLab (through `glab`): where it \
         stands, where it would go, and putting it there. It is available in every phase, and a call is answered for \
-        the phase it is made in. Leave `action` out and the phase chooses: while a turn gathers and while it works, \
-        where the folder stands (`folder`: its branch, head commit, remote, files not committed, how far ahead or \
-        behind; `remote`: the repository as the host says it, with its visibility; `checks`: the head commit's \
-        checks); while a plan is written, the `route` the plan needs (which owner and `why`, whether the name is \
-        free, the repository's `conventions` for tags, releases and branches, and `needsWord`, what only the person \
-        can ask for); while the work is checked, what was pushed read back (the remote's head against the local \
-        head, the head commit's runs watched to their end, and a failed run's `log`). \
+        the phase it is made in; leave `action` out for the phase's default. `status` is where the folder stands \
+        (`folder`: its branch, head commit, remote, files not committed, how far ahead or behind; `remote`: the \
+        repository as the host says it, with its visibility; `checks`: the head commit's checks); `route`, the route a \
+        plan needs (which owner and `why`, whether the name is free, the repository's `conventions` for tags, releases \
+        and branches, and `needsWord`, what only the person can ask for); `verify`, what was pushed read back (the \
+        remote's head against the local head, the head commit's runs watched to their end, and a failed run's `log`). \
         An action that changes something is refused while a turn gathers or plans: put it in the plan as a step, and \
         call it when the step is carried out. \
         To look: `status`; `owners` (who is signed in, and the owners a repository can go under); `list` (`what`: \
@@ -204,6 +205,11 @@ public struct GitAgent: GraniteAgentPackage {
     public static let secrets: [AgentSecret] = GitHost.allCases.map(secret)
     /// One call at a time: two calls in one folder would race for its git.
     public static let lanes: Int? = 1
+    /// What each action does, read off the run's own tables (`GitActions`): the actions a call names, then `route` and
+    /// `verify`, which only a phase asks for.
+    public static let actions = GitActions.all
+    /// The CLI each host is reached through, the one table an action knows.
+    public static let references = [GitActions.clis]
 
     public static func output(from events: [GitFrame]) -> GitResult? { events.compactMap(\.result).last }
 

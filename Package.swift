@@ -19,7 +19,7 @@ let package = Package(
         .library(name: "GitCore", targets: ["GitCore"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/riteshpakala/Granite.git", revision: "e815472ff6036bfa5f523f3de76c33b6c16a060e"),
+        .package(url: "https://github.com/riteshpakala/Granite.git", revision: "37777b76273e3d859389f639f18f9d8716f211ae"),
     ],
     targets: [
         // The machinery, extractable on its own: owner routing, the commands, what they answer, the actions. No

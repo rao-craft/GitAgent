@@ -20,7 +20,7 @@ final class SetupTests: XCTestCase {
             .on("gh --version", status: 127, ending: .missing)
             .on("gh --version", out: "gh version 2.103.3 (2026-11-20)\n")
             .on("brew install gh", out: "==> Pouring gh--2.103.3.arm64_tahoe.bottle.tar.gz\n")
-        let run = GitRun(runner: runner, limits: GitLimits(call: 5, push: 5, watch: 0, poll: 0, appear: 0, install: 321))
+        let run = HeldRun(GitRun(runner: runner, limits: GitLimits(call: 5, push: 5, watch: 0, poll: 0, appear: 0, install: 321)))
         let outcome = try await run.run(GitRequest(directory: folder, moment: .craft, action: .setup))
         XCTAssertEqual(outcome.did.first?.state, .created)
         XCTAssertEqual(outcome.did.first?.checked, "`gh --version` answered gh version 2.103.3 (2026-11-20)")

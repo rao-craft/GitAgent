@@ -45,6 +45,29 @@ final class GitBuildTests: XCTestCase {
         XCTAssertEqual(route.route?.owner, "tidewater")
         XCTAssertEqual(route.paths, [])
 
+        // The declaration rides the entry, and a package described from it, as a host holds an installed runner, holds
+        // every answer to it at its own door: a bare call in each phase, and a call that leaves out what its action
+        // requires refused there before the runner is started.
+        let entry = entries[0]
+        XCTAssertEqual(AgentActionCheck.problems(entry), [], "the entry keeps its declaration")
+        XCTAssertEqual(entry.actions, GitAgent.actions)
+        XCTAssertEqual(entry.references, GitAgent.references)
+        XCTAssertEqual(entry.output, AnyAgentPackage(GitAgent.self).output)
+        let recorded = environment
+        guard case .package(let described) = entry.rosterEntry(perform: { input, host in
+            try await AgentProcess(executable: executable, environment: recorded).perform(word: "git", input: input, host: host)
+        }) else { return XCTFail("git is a package") }
+        for (phase, action) in [(AgentPhase.sourcing, "status"), (.strategizing, "route"), (.test, "verify")] {
+            let answer = try await described.perform(Data("{}".utf8), host: AgentHost(directory: project.path, ask: "is this pushed?", phase: phase, support: support))
+            XCTAssertEqual(try JSONDecoder().decode(GitResult.self, from: answer).action, action, phase.rawValue)
+        }
+        do {
+            _ = try await described.perform(Data(#"{"action": "tag"}"#.utf8), host: AgentHost(directory: project.path, ask: "tag it", phase: .craft, support: support))
+            XCTFail("a tag was asked for with no tag")
+        } catch {
+            XCTAssertEqual(AgentRefusal.of(error)?.reasons, ["`tag` requires `tag`: the call left it out"])
+        }
+
         // An acting call: what it did, read back, and the route kept in the folder the host gave it.
         environment[RecordedRunner.variable] = GitAgentTests.fixtures.appendingPathComponent("create.json").path
         let input = try JSONSerialization.data(withJSONObject: ["action": "create"])

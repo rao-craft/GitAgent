@@ -70,7 +70,7 @@ One tool. Every field is optional.
 
 | Field | For | What it is |
 |---|---|---|
-| `action` | | what is asked; left out, the phase chooses |
+| `action` | | what is asked; left out, the phase's default |
 | `host` | any | `github` or `gitlab`, and for `setup` and `login` which CLI; left out, the folder's remote says, and a folder with none goes to GitHub |
 | `owner`, `name` | any | the repository, when it is not the folder's; `name` may be `owner/name`. For `create`: the owner to go under, a name other than the folder's |
 | `description`, `homepage`, `topics` | `create`, `settings` | the repository's own words. `topics` is the whole list |
@@ -89,9 +89,57 @@ One tool. Every field is optional.
 | `path` | `show` | a file or folder of the repository, read from the host |
 | `what`, `limit` | `list` | `repositories`, `pulls`, `releases`, `tags`, `workflows`; how many (20, at most 100) |
 
+Each action is handed only the fields it reads (`GitAction.reads`, below): the run leaves every other field out
+before the action runs (`GitRequest.reading`), so what it declares it reads is what it is given. Three actions require a
+field: `tag` and `release` a `tag`, `rename` a `to`. A call that names one of them without it is refused as `input` at
+Granite's door, before a runner starts; the run refuses the same call itself, with the tags the repository has and the
+next one, for a host that calls it some other way. `list` with `what: tags` says how the repository writes its tags.
+
 There is no field for a token, a password or a key, and there never will be: the CLI's own login is the login. A
 token reaches the agent only beside the call, from the host, by a name it declares (`secrets`), and goes only to the
 CLI's standard input.
+
+## What it declares
+
+Granite's `actions` and `references` (`granite-agent/1`), read off the run's own tables (`GitActions`): the action enum
+the run switches on (`GitAction`: whether it acts, the fields it reads and requires, the keys its answer gives, the
+kinds it makes), and the moment each is the default in (`GitMoment.bare`), with the two reads only a phase asks for,
+`route` and `verify`. A host shows them to its model as data; the runner and the host hold every answer to them, and an
+answer that breaks them is refused as `answer`. Every outcome in GitCore's own suite is held to the same tables
+(`HeldRun`), so a table that drifts from the run fails there first.
+
+| Action | Effect | Default in | Reads | Requires | Makes | Gives | May give |
+|---|---|---|---|---|---|---|---|
+| `status` | looks | sourcing, craft | no field | | | | `host`, `repository`, `folder`, `remote`, `checks`, `signin` |
+| `owners` | looks | | `host` | | | `owners` | `host` |
+| `list` | looks | | `host`, `owner`, `name`, `branch`, `what`, `limit` | | | | `host`, `repository`, `repositories`, `pulls`, `releases`, `tags`, `convention`, `workflows` |
+| `show` | looks | | `host`, `owner`, `name`, `branch`, `tag`, `number`, `commit`, `path` | | | `host`, `repository` | `remote`, `checks`, `pull`, `release`, `file`, `commit` |
+| `runs` | looks | | `host`, `owner`, `name`, `branch`, `workflow`, `run`, `commit`, `watch`, `limit` | | | `host`, `repository` | `checks`, `runs`, `run`, `log` |
+| `secrets` | looks | | `host`, `owner`, `name` | | | `host`, `repository`, `secrets` | |
+| `create` | acts | | `host`, `owner`, `name`, `description`, `public`, `visibility`, `homepage` | | repository, push | `host`, `repository`, `remote`, `did` | |
+| `push` | acts | | `branch`, `force` | | push | `host`, `repository`, `did` | |
+| `tag` | acts | | `tag`, `title` | `tag` | tag | `host`, `repository`, `convention`, `did` | |
+| `release` | acts | | `tag`, `title`, `body`, `notes`, `files` | `tag` | tag, release, asset | `host`, `repository`, `release`, `did` | `convention` (a tag made first) |
+| `pr` | acts | | `branch`, `base`, `title`, `body`, `notes`, `number` | | push, pr | `host`, `repository`, `pull`, `did` | |
+| `workflow` | acts | | `host`, `owner`, `name`, `branch`, `workflow`, `watch` | | run | `host`, `repository` | `run`, `log`, `did` (a run that had not shown up yet) |
+| `settings` | acts | | `host`, `owner`, `name`, `description`, `topics`, `homepage` | | settings | `host`, `repository`, `remote`, `did` | |
+| `mirror` | acts | | `host`, `owner`, `name`, `description`, `public`, `visibility`, `to` | | repository, mirror | `host`, `repository`, `did` | |
+| `setup` | acts | | `host` | | cli | `host`, `cli`, `did` | |
+| `login` | acts | | `host` | | login | `host`, `signin` | `did` (a sign-in waiting, or a token asked for, did nothing yet) |
+| `visibility` | acts | | `host`, `owner`, `name`, `public`, `visibility` | | settings | `host`, `repository`, `remote`, `did` | |
+| `rename` | acts | | `host`, `owner`, `name`, `to` | `to` | repository | `host`, `repository`, `did` | |
+| `delete` | acts | | `host`, `owner`, `name` | | repository | `host`, `repository`, `did` | |
+| `route` | looks | strategizing, and only then | `host`, `owner`, `name`, `public`, `visibility` | | | `folder`, `convention` | `host`, `repository`, `remote`, `route` |
+| `verify` | looks | test, and only then | no field | | | `folder` | `host`, `repository`, `remote`, `checks`, `runs`, `run`, `log` |
+
+`setup` knows one table, `clis`, read from `host`, by host: `github` sets `cli` tool `gh`, `gitlab` sets `cli` tool
+`glab`. The rows are `GitHost`, the table every call reaches its host's CLI through.
+
+The line a host shows its model, as `AgentActionStatement.line` renders it (1,301 characters, 172 words):
+
+```
+Actions, by `action` (left out, the phase's default): status (looks; default in sourcing, craft; gives host?, repository?, folder?, remote?, checks?, signin?); owners (looks; gives owners, host?); list (looks; gives host?, repository?, repositories?, pulls?, releases?, tags?, convention?, workflows?); show (looks; gives host, repository, remote?, checks?, pull?, release?, file?, commit?); runs (looks; gives host, repository, checks?, runs?, run?, log?); secrets (looks; gives host, repository, secrets); create, settings, visibility (acts; gives host, repository, remote, did); push, mirror, delete (acts; gives host, repository, did); tag(tag) (acts; gives host, repository, convention, did); release(tag) (acts; gives host, repository, release, did, convention?); pr (acts; gives host, repository, pull, did); workflow (acts; gives host, repository, run?, log?, did?); setup (acts; gives host, cli, did); login (acts; gives host, signin, did?); rename(to) (acts; gives host, repository, did); route (looks; only as the default in strategizing; gives folder, convention, host?, repository?, remote?, route?); verify (looks; only as the default in test; gives folder, host?, repository?, remote?, checks?, runs?, run?, log?). Knows clis by host, read from `host`, setting cli tool: github, gitlab.
+```
 
 ## The actions
 
@@ -252,7 +300,9 @@ GoReleaser file; a `release:` target in a `Makefile`; a `release` script in `pac
 
 ## What a call answers
 
-A `GitResult` in `granite-answer/1`, with no file (`paths: []`). A `create`, while a build is at work:
+A `GitResult` in `granite-answer/1`, with no file (`paths: []`). `action` is the answer standard's own key: one of the
+21 declared actions, the one the call named or its phase's default. Beside the standard's keys an answer carries
+exactly the keys its action gives and may give (above), never another. A `create`, while a build is at work:
 
 ```json
 {
@@ -322,7 +372,7 @@ falls back to another way.
 | `reach` | The login is not allowed (403); deleting without the `delete_repo` scope | who can grant it; `gh auth refresh -h github.com -s delete_repo` |
 | `reach` | A change exited clean and its read-back disagrees | look at the host, then call again: it is not said to be done |
 | `call` | Which owner; a name that is taken; an acting call in a phase that changes nothing; a guarded action without the person's word; a branch that is not the folder's; a rejected push; a tag that is out; a release in a repository with its own script | each says what to give or do |
-| `input` | A file that is not there; a name no host takes; an action it does not have | give one that is |
+| `input` | A file that is not there; a name no host takes; an action it does not have; `tag` or `release` with no `tag`, `rename` with no `to` (at Granite's door, before a runner starts) | give one that is |
 
 ## The commands it runs
 

@@ -110,5 +110,8 @@ project's repository, or say `$git`.
 
 What a call takes and answers, each action step by step and how to test it are in the
 [reference](Docs/Reference.md). The machinery is a library of its own, `GitCore` (no Granite), with every process run
-behind one small protocol, so it can be lifted into anything else and tested over recorded answers. The agent standard
-it follows is [Schema/Git.md](Schema/Git.md), and how it is tested is [TESTING.md](TESTING.md).
+behind one small protocol, so it can be lifted into anything else and tested over recorded answers. Each action is
+declared to the host as data, read off the run's own tables: whether it changes anything, the fields it reads and
+requires, what it makes, the keys its answer gives, and the phase it is the default in; the host shows that to its
+model and holds every answer to it. The agent standard it follows is [Schema/Git.md](Schema/Git.md), and how it is
+tested is [TESTING.md](TESTING.md).

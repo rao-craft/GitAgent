@@ -3,7 +3,7 @@ import Foundation
 /// Where a host's CLI stands with its login, as `login` and `status` read it: signed in and as whom, a sign-in page the
 /// person has yet to finish (its address and one-time code), or a token asked for by name. Never a token.
 public struct SigninFacts: Codable, Sendable, Equatable {
-    public enum State: String, Codable, Sendable {
+    public enum State: String, Codable, Sendable, CaseIterable {
         /// The CLI is signed in, as `user`.
         case signedIn
         /// A sign-in the agent started waits on the person: they open `url` and enter `code` there.

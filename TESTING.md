@@ -6,8 +6,9 @@ recorded, with made-up names (`mara`, `tidewater`, `quill-press`, `tidegauge`), 
 `gh` of its own (`Tests/Fixtures/signin/gh`). No test signs a real CLI in, reads a real token or runs `brew`: every
 token in it is made up.
 
-Granite is pinned by revision, in `Package.swift` and `Package.resolved`: `e815472` (`secrets`, the `signin` and
-`secret` interactions, `AgentHost.secret(_:)`).
+Granite is pinned by revision, in `Package.swift` and `Package.resolved`: `37777b7` (declared actions, with the door
+that holds every answer to them; before it, `secrets`, the `signin` and `secret` interactions, `AgentHost.secret(_:)`).
+An installer resolves the runner afresh, so a branch would build whatever Granite's main is that day.
 
 **GitLab has had no live run.** `glab` is not installed on the Mac this was written on. Every `glab` command the agent
 uses is one `glab`'s documentation gives, and every answer it parses is in the shape GitLab's API documentation
@@ -31,6 +32,15 @@ GIT_LIVE=1 swift test --filter GitLiveTests                      # GitHub itself
 
 What it pins:
 
+- **Every outcome held to its declaration** (`HeldRun`): each run of GitCore's suite that is answered is held, as the
+  agent's host holds its answer, to what its action declares: the action the call asked for or its moment's default,
+  every key the action always gives, no key it does not, and only the kinds it makes. A table that drifts from the run
+  fails the test that showed it, naming the key or the kind.
+- **What an action is handed** (`ReadingTests`): a call read for an action's fields keeps those and no other (the
+  person's words, the folder, the moment and the action always); an action requires only fields it reads, and the
+  three that require one are `tag` and `release` (`tag`) and `rename` (`to`), whose refusals without them are pinned in
+  the tag, release and guarded tests; only an action that acts makes anything; what a call with no action does in each
+  moment; the keys an outcome holds, in the answer's order.
 - **The moment**: with no action, where the folder stands in sourcing, in craft and with no phase; the route in
   strategizing; in test the remote's head against the local head and the head commit's runs. Every acting action is
   refused in sourcing and strategizing before anything runs, naming the plan step; every looking action is answered
@@ -111,6 +121,16 @@ What it pins:
   may be handed (`GH_TOKEN`, `GITLAB_TOKEN`, each with why and an https page); the guide's sentences, one paragraph; a
   call through the roster for each phase; an acting call's `did`, `made`, `expected` and kept route; a delete as
   `removed` and not owed; refusals crossing as their kind.
+- **The declaration** (`GitActionsTests`): Granite's `AgentActionCheck` finds nothing in it; the 21 actions are
+  `GitAction`'s 19 then `route` and `verify`, each with its effect, reads, requires, makes, gives and may-give read off
+  `GitAction`, and the defaults `GitMoment.bare` chooses (status in sourcing and craft, route in strategizing, verify in
+  test); `setup` alone knows `clis`, one row per host, each the CLI it installs; the core's keys (`GitAnswerKey`) are
+  the answer's own `CodingKeys` and `output` exactly those, read whole (no stop); the fields an action reads are the
+  input's own; `secrets` names `GH_TOKEN` and `GITLAB_TOKEN`; the line a host shows its model, word for word; no
+  sentence of the summary, the guide or a field's note says a phase's default in prose. Through Granite's door
+  (`AnyAgentPackage.perform`, which holds the answer): a bare call in each phase, `show`, a `create` and a `delete`
+  keep the answer standard and their declaration; a `create` answer without its `remote` and with a key it does not
+  give is refused in so many words; `tag`, `release` and `rename` without what they require are refused as `input`.
 - **Login through the roster** (`GitSigninTests`, the stand-in `gh` and the real `ProcessRunner`): a `signin`
   interaction with the page and code that Granite's check passes, answered while the sign-in waits, which runs on
   after the call; the login read back by a later call once the person finished; a token the host holds reaching only
@@ -154,6 +174,11 @@ commands in 33 shapes are not reproduced.
 
 ### The suite
 
+*2026-12-06 · declared actions*: `taskpolicy -b swift test` passed: 247 tests, 7 of them gated and skipped
+(GitCoreTests 219, GitAgentTests 28). Every answered run in GitCoreTests is now held to its action's declaration
+(`HeldRun`); changing one table on purpose (`push` giving `remote`, `release` making no `tag`) failed the seven tests
+that showed it, naming the key and the kind, and was put back.
+
 *2026-12-06 · git's credential helper after a login, and `status` beside a folder that is not a repository*:
 `swift test` passed: 236 tests, 7 of them gated and skipped (GitCoreTests 214, GitAgentTests 22).
 
@@ -163,6 +188,29 @@ commands in 33 shapes are not reproduced.
 *2026-12-05 · recorded answers*: `swift test` passed: 198 tests, 7 of them gated and skipped.
 
 ### Gated suites
+
+*2026-12-06 · declared actions*: `GIT_BUILD=1 taskpolicy -b swift test --filter GitBuildTests` passed (331 s at
+background priority, beside other release builds): everything below, and the entry now carries the 21 actions, `clis`
+and `output`, in which Granite's `AgentActionCheck` finds nothing. Through a package described from that entry, as a
+host holds an installed runner, a bare call in sourcing, strategizing and test answered `status`, `route` and
+`verify`, each held at the host's door, and `tag` with no tag was refused there as `input`.
+
+*2026-12-06 · declared actions, through the runner on stand-ins*: a runner written as Granite's `AgentInstaller`
+writes it (its manifest, `AgentServer.main()`), over a copy of the package, built in release in a scratch folder: no
+shelf, no model. Its `--describe` entry carries the 21 actions, `clis`, the 24 keys of `output` and `GH_TOKEN` and
+`GITLAB_TOKEN`, with no declaration problem. A host made it a described package from that entry, as Craft's roster
+does (`rosterEntry`), and called it over the wire through that package's door, where Granite holds each answer
+again. On recorded answers (`Tests/Fixtures/git`): a bare call in each phase did that phase's default; the route gave
+its folder, convention and owner; `show` looked while a plan was written; `create` while a plan was written came back
+refused as `call`, naming its plan step; `tag` with no tag was refused as `input` with no runner started; `create` in
+craft gave its `did` and `remote` and wrote nothing in the project. On the sign-in stand-in `gh`: `setup` answered the
+CLI its `clis` row names (`gh`), and `login` signed in with a made-up `GH_TOKEN` the host held, which no answer
+carried. The line a host shows its model is 1,301 characters (172 words); the whole declaration said where the agent
+is used is 2,497. `Schema/` was written from that described package by Craft's `AgentSchemaFiles`, the code
+`craft agents schema` runs: the `action` and `tag` notes changed, nothing else.
+
+*2026-12-06 · declared actions*: `GIT_STAND` passed: 5 tests, 107 s at background priority. Each action now reads
+only the fields it declares, and the five flows on the stand-ins answered as before.
 
 *2026-12-06 · git's credential helper*: `GIT_BUILD=1` passed (222 s at background priority): the same flow, with
 git's config pointed at a file of the test's own (`GIT_CONFIG_GLOBAL`), so the stand-in's `auth setup-git` after each
@@ -192,4 +240,5 @@ deletes it. It deleted nothing. Seen on GitHub itself in that run: `owners`, `cr
 Everything else is known from `gh`'s help, its formats read from public repositories, and the stand-in built from
 them. GitLab has never been run against GitLab.
 
-Setup: macOS 27, Swift 6.4.2, `gh` 2.103.3, no `glab`. Granite `e815472` from 2026-12-06 on.
+Setup: macOS 27, Swift 6.4.2, `gh` 2.103.3, no `glab`. Granite `e815472` from 2026-12-06 on, `37777b7` from the
+declared actions.

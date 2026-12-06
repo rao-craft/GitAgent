@@ -15,7 +15,7 @@ git's own log.
 
 | Field | Required | What it is |
 | --- | --- | --- |
-| `action` | no | what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`; on this Mac, `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back |
+| `action` | no | what is asked; left out, the phase's default. On this Mac: `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete` |
 | `host` | no | `github` or `gitlab`, and for `setup` and `login` which CLI; left out, the folder's remote says, and a folder with none goes to GitHub |
 | `owner` | no | the person or organization the repository is under; give it when the answer asked which, or to look at a repository that is not the folder's |
 | `name` | no | the repository's name, or `owner/name`; for `create`, a name other than the folder's own |
@@ -26,7 +26,7 @@ git's own log.
 | `branch` | no | a branch: for `pr`, the branch it comes from; for `workflow`, `runs` and `show` with `path`, the branch read; `push` always sends the branch the folder is on |
 | `base` | no | for `pr`, the branch it goes into; left out, the default branch |
 | `force` | no | true forces a `push`, always with a lease, and only when the person's own words say force |
-| `tag` | no | the tag, as this repository writes its tags (`v1.2.0`): for `tag` and `release`, and for `show` to read a release |
+| `tag` | no | the tag, as this repository writes its tags (`v1.2.0`): for `tag` and `release`, and for `show` to read a release; `list` with `what: tags` says how they are written and the next |
 | `title` | no | a pull request's or a release's title; for `tag`, the tag's message |
 | `body` | no | a pull request's body or a release's notes, as text |
 | `notes` | no | a file in the project that holds the pull request's body or the release's notes, instead of `body` |
@@ -93,6 +93,12 @@ With an `AgentRefusal`: a kind and reasons, each with its fix. `input` and `call
 
 Each change made to make this agent more precise, dated, with the regime run that measured it and what it
 made of what it was asked before and after (`TESTING.md`). Newest first.
+
+### 2026-12-06 · each action declared from the run's own tables
+
+git declares its actions as Granite's `granite-agent/1` lets an agent: the 19 a call names, then `route` and `verify`, which a call with no action does while a plan is written and while the work is checked. Each says whether it looks or acts, the fields it reads and requires, the kinds it makes, the keys its answer always gives and may give, and the phases it is the default in (`status` in sourcing and craft). `setup` knows one table, `clis`: github's CLI is `gh`, gitlab's `glab`. Every value is read off a table the run uses (`GitAction`, `GitMoment.bare`, `GitHost`), and the run now hands each action only the fields it declares it reads. The answer's `action` is the standard's own key, and the runner and its host hold every answer to the declaration. `tag` and `release` require `tag`, and `rename` requires `to`: a call without one is refused as `input` before a runner starts, so the `tag` note now says `list` with `what: tags` reads how tags are written and the next. The `action` note and the guide no longer say in prose which phase does which; the declaration says it.
+
+Measured: not yet in Craft (the spec line that shows a declaration is Craft's to build). Every answered run of the core's suite held to its action's keys and kinds; a look and an act held at Granite's door; the built runner described with no declaration problem and called over the wire through a described package on recorded answers and the sign-in stand-in (`TESTING.md`).
 
 ### 2026-12-06 · a login it made is one git pushes with, and `status` says a sign-in whatever the folder is
 

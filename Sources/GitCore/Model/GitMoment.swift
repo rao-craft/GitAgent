@@ -14,4 +14,14 @@ public enum GitMoment: String, Sendable, CaseIterable {
 
     /// Whether a call made now may change anything.
     public var changes: Bool { self == .craft || self == .test }
+
+    /// What a call made now that names no action does: where the folder stands while a turn gathers and while it
+    /// works, the route while a plan is written, what was pushed read back while the work is checked.
+    public var bare: GitDefault {
+        switch self {
+        case .sourcing, .craft: return .status
+        case .strategizing: return .route
+        case .test: return .verify
+        }
+    }
 }

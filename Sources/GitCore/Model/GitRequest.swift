@@ -56,4 +56,40 @@ public struct GitRequest: Sendable, Equatable {
 
     /// How many items a list answers: 20 when left out, never more than 100.
     public var count: Int { min(max(limit ?? 20, 1), 100) }
+
+    /// The call as an action reads it: the person's words, the folder, the moment and the action, and of its fields
+    /// only `fields`; every other field is left out, as if the call had not given it.
+    public func reading(_ fields: [GitField]) -> GitRequest {
+        var read = GitRequest(ask: ask, directory: directory, moment: moment, action: action)
+        for field in fields {
+            switch field {
+            case .host: read.host = host
+            case .owner: read.owner = owner
+            case .name: read.name = name
+            case .description: read.description = description
+            case .public: read.isPublic = isPublic
+            case .visibility: read.visibility = visibility
+            case .to: read.to = to
+            case .branch: read.branch = branch
+            case .base: read.base = base
+            case .force: read.force = force
+            case .tag: read.tag = tag
+            case .title: read.title = title
+            case .body: read.body = body
+            case .notes: read.notes = notes
+            case .files: read.files = files
+            case .number: read.number = number
+            case .workflow: read.workflow = workflow
+            case .run: read.run = run
+            case .commit: read.commit = commit
+            case .path: read.path = path
+            case .watch: read.watch = watch
+            case .what: read.what = what
+            case .limit: read.limit = limit
+            case .topics: read.topics = topics
+            case .homepage: read.homepage = homepage
+            }
+        }
+        return read
+    }
 }

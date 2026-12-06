@@ -105,8 +105,8 @@ final class GitAgentTests: XCTestCase {
 
     func testTheGuideSaysWhatAModelMustKnow() {
         let guide = AnyAgentPackage(GitAgent.self).guide
-        for words in ["through `gh`", "through `glab`", "available in every phase", "Leave `action` out and the phase chooses",
-                      "where the folder stands", "the `route` the plan needs", "what was pushed read back", "watched to their end", "a failed run's `log`",
+        for words in ["through `gh`", "through `glab`", "available in every phase", "leave `action` out for the phase's default",
+                      "`status` is where the folder stands", "`route`, the route a plan needs", "`verify`, what was pushed read back", "watched to their end", "a failed run's `log`",
                       "is refused while a turn gathers or plans: put it in the plan as a step",
                       "`status`", "`owners`", "`list`", "`show`", "`runs`", "`secrets` (names only, never a value)",
                       "`create` makes the folder's repository and pushes it, private unless `public: true`",

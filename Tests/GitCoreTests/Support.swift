@@ -133,9 +133,9 @@ extension RecordedRunner {
     }
 }
 
-/// A run over recorded answers, with nothing waited on.
-func gitRun(_ runner: RecordedRunner, routes: Routes? = nil, watch: Double = 600, appear: Double = 0) -> GitRun {
-    GitRun(runner: runner, routes: routes, limits: GitLimits(call: 5, push: 5, watch: watch, poll: 0, appear: appear))
+/// A run over recorded answers, with nothing waited on, its every outcome held to what its action declares.
+func gitRun(_ runner: RecordedRunner, routes: Routes? = nil, watch: Double = 600, appear: Double = 0) -> HeldRun {
+    HeldRun(GitRun(runner: runner, routes: routes, limits: GitLimits(call: 5, push: 5, watch: watch, poll: 0, appear: appear)))
 }
 
 /// The refusal a call ends in; fails when it does not end in one.

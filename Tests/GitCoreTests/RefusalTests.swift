@@ -54,7 +54,7 @@ final class RefusalTests: XCTestCase {
     func testEveryCallCarriesATimeLimit() async throws {
         let runner = RecordedRunner().folder().remoteHead(Sha.b).remoteHead(Sha.a).on("git push")
             .github("tidewater/tidegauge", Said.repo("tidewater/tidegauge"))
-        let run = GitRun(runner: runner, limits: GitLimits(call: 7, push: 31, watch: 0, poll: 0, appear: 0))
+        let run = HeldRun(GitRun(runner: runner, limits: GitLimits(call: 7, push: 31, watch: 0, poll: 0, appear: 0)))
         _ = try await run.run(GitRequest(directory: folder, action: .push))
         _ = try await run.run(GitRequest(directory: folder, action: .show))
         XCTAssertTrue(runner.calls.allSatisfy { $0.seconds > 0 })
