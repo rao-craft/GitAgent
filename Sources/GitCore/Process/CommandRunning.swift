@@ -12,4 +12,7 @@ public protocol CommandRunning: Sendable {
     func alive(_ pid: Int32) -> Bool
     /// Ends a process started with `start`.
     func stop(_ pid: Int32)
+    /// The absolute path a tool is run from, as `run` finds it; nil when it is not there. git is handed `gh`'s own path
+    /// as its credential helper for one fetch.
+    func locate(_ tool: String) -> String?
 }

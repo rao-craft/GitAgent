@@ -1,10 +1,13 @@
 #!/bin/sh
 # A stand-in `gh` for the sign-in tests: `--version`, `config get git_protocol` (https), `auth status`,
 # `auth login --web` (prints a one-time code and a page as `gh` does with no terminal, then waits until the test says
-# the person entered it), `auth login --with-token` (reads the token on standard input) and `auth setup-git` (writes
-# its credential helper as `gh` does, into the file GIT_CONFIG_GLOBAL names and no other). Its state is a folder the
-# test names in GIT_SIGNIN_STATE: `argv` (every command line it was given), `stdin` (what a token login read),
-# `signed-in` (the login), `entered` (the person finished the page). It reaches nothing.
+# the person entered it), `auth login --with-token` (reads the token on standard input), `auth setup-git` (writes
+# its credential helper as `gh` does, into the file GIT_CONFIG_GLOBAL names and no other), and `api` for `history`'s
+# reads (`api user`, a REST route, `api graphql`), each answered as `gh api --include` prints it from a recorded file
+# in the folder GIT_SIGNIN_API names: `<route>.http` with every character outside [A-Za-z0-9._-] made `_`, or
+# `graphql_<query name>[_after_<cursor>].http`; a route with no file is GitHub's 404. Its state is a folder the test
+# names in GIT_SIGNIN_STATE: `argv` (every command line it was given), `stdin` (what a token login read), `signed-in`
+# (the login), `entered` (the person finished the page). It reaches nothing.
 state="${GIT_SIGNIN_STATE:?GIT_SIGNIN_STATE names the state folder}"
 printf '%s\n' "$*" >> "$state/argv"
 case "$1" in
@@ -62,6 +65,37 @@ auth)
     echo "--web or --with-token required when not running interactively" >&2
     exit 1 ;;
   esac ;;
+api)
+  if [ ! -f "$state/signed-in" ] && [ -z "$GH_TOKEN" ]; then
+    echo "To get started with GitHub CLI, please run:  gh auth login" >&2
+    exit 4
+  fi
+  if [ "$2" = "user" ]; then
+    cat "$state/signed-in"
+    exit 0
+  fi
+  answers="${GIT_SIGNIN_API:?GIT_SIGNIN_API names the recorded answers}"
+  if [ "$2" = "graphql" ]; then
+    key="graphql"
+    for word in "$@"; do
+      case "$word" in
+      query=*) key="${key}_$(printf '%s' "$word" | sed -n '1s/^query=query \([A-Za-z]*\).*/\1/p')" ;;
+      after=*) key="${key}_after_${word#after=}" ;;
+      esac
+    done
+  else
+    for word in "$@"; do route="$word"; done
+    key=$(printf '%s' "$route" | tr -c 'A-Za-z0-9._-' '_')
+  fi
+  if [ -f "$answers/$key.http" ]; then
+    cat "$answers/$key.http"
+    head -1 "$answers/$key.http" | grep -q ' 2[0-9][0-9] ' && exit 0
+    echo "gh: Not Found (HTTP 404)" >&2
+    exit 1
+  fi
+  printf 'HTTP/2.0 404 Not Found\r\nContent-Type: application/json\r\n\r\n{"message":"Not Found","status":"404"}'
+  echo "gh: Not Found (HTTP 404)" >&2
+  exit 1 ;;
 esac
 echo "unknown command \"$1\" for \"gh\"" >&2
 exit 1

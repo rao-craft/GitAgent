@@ -2,9 +2,11 @@
 
 How `git` is tested: its own suite over recorded answers, a gated install of a real runner, a gated run against
 stand-in CLIs, and a gated live run. The suite never reaches a host: every `gh`, `glab` and `git` answer in it is
-recorded, with made-up names (`mara`, `tidewater`, `quill-press`, `tidegauge`), and its sign-in tests run a stand-in
-`gh` of its own (`Tests/Fixtures/signin/gh`). No test signs a real CLI in, reads a real token or runs `brew`: every
-token in it is made up.
+recorded, with made-up names (`mara`, `tidewater`, `quill-press`, `tidegauge`, `harbor`, `dev-one`), and its sign-in
+tests run a stand-in `gh` and `curl` of its own (`Tests/Fixtures/signin/`). `history`'s tests run real git, but only
+against fixture repositories they build in temporary folders, which `https://github.com/harbor/tidebook.git` is
+rewritten to (`file://`) for that test's git alone. No test signs a real CLI in, reads a real token or runs `brew`:
+every token in it is made up.
 
 Granite is pinned by revision, in `Package.swift` and `Package.resolved`: `37777b7` (declared actions, with the door
 that holds every answer to them; before it, `secrets`, the `signin` and `secret` interactions, `AgentHost.secret(_:)`).
@@ -20,6 +22,13 @@ The first run against GitLab is a test: expect to correct flags and formats.
 account. What `gh auth login --web` prints with no terminal (the one-time code line, then "Open this URL to continue
 in your web browser: …") is written from `gh`'s own source, its flags from the help recorded from `gh` 2.103.3, and
 `gh auth status` from the stand-in's recording of it. The first real `login` is a test of those lines.
+
+**`history` has not read GitHub itself.** What `gh api --include` and `curl --include` print (the status line, headers
+ending in CR LF, the body; `gh`'s exit and its "(HTTP 404)" on an error), GitHub's REST and GraphQL answers, its
+rate-limit headers and its SAML header are written from GitHub's documentation and `gh`'s source, with made-up
+repositories and people. git's own words for a commit GitHub does not serve are git's, read from real fetches of the
+fixture origin. The gated live test (`GIT_LIVE=1` with `GIT_LIVE_PULL`) has not been run; the first real `history` is
+a test of those shapes.
 
 ## The suite
 
@@ -107,22 +116,50 @@ What it pins:
   none) saying it with a `call` problem, waiting or ended; a sign-in kept when the CLI cannot be asked; while a turn
   gathers, a login git cannot push with yet kept, and finished by `login`.
 - **Setup and login act**: both refused in sourcing and strategizing before anything runs, naming their plan step.
+- **History** (`HistoryTests`, over `FakeGitHub`: `gh` and `curl` answered route by route as GitHub answers, and real
+  git against `HistoryOrigin`, a fixture `harbor/tidebook` whose #7 was force-pushed and could have landed by squash,
+  merge or rebase): who reads, in order (gh's login; a held token when gh sees nothing, reaching only the gh and git
+  children that read with it; a held token GitHub refuses, asked for again; a public repository with no login, curl
+  alone past the probe, with no `.curlrc` and no credential helper, the four GraphQL records in `unread`); every
+  reader missing a pull request of a repository that answers (`call`); signed out with a private repository (gh's
+  own sign-in started detached, said again while it waits, never twice, the call to make again `history`); signed in
+  as an account that sees nothing (GH_TOKEN asked for, no page started); no gh and no anonymous read (`device`). The
+  records: each read in order, one command a page, written as canonical JSON with every file listed and nothing
+  else; every page read until a short page or no next page (101 comments on two pages, a timeline on two, a comment
+  edited 101 times read again alone on two); the records folder replaced whole, and a refusal part way leaving the
+  one before. The fetches: `refs/pull/7/head` and the base by name, `refs/pull/7/merge` in no line, a commit the
+  store has kept and not fetched; a force-pushed pull request's replaced head fetched by sha once, the head GitHub's
+  git never had said by sha with git's words and read from REST (422), its checks read; a force push with no before
+  said as `no-sha`; a closed pull request whose branch is gone read by its pull ref; a squash merge said as one; a
+  deleted base branch fetched again head-only. The refusals: SAML with the page `X-GitHub-SSO` names; the rate
+  limit's reset in ISO 8601 from GitHub's epoch; GitHub's side failing; GitHub out of reach; a page and a fetch that
+  never answer, each ended at a 1 second limit. `into`: relative (`input`), inside the project and inside through a
+  symlink (`call`), left out (the agent's own folder), and with no folder at all (`call`). A link with its tail and
+  fragment, `owner` and `name` with no folder read, a bare number of the folder's remote, two that disagree and
+  none. It looks in every phase. A held token is in no command line, answer, note or file under `into`, the store's
+  config holds no remote, URL or helper, and `GH_TOKEN` is only an environment name on gh and git commands.
+- **How a pull request merged** (`HistoryMergeTests`, on the fixture origin's real commits): a merge commit whose
+  second parent is the head, one commit carrying the whole patch, the commits replayed in order, and anything else
+  (one commit that is none of these, a merge of another head, a commit the store lacks).
+- **The link table** (`PullLinkTests`): every row of `Tests/Fixtures/links.json`, the table prreview holds its own
+  parser to: 16 accepted forms with their owner, name, number, tail and fragment, and 10 refused with their kind.
 - **GitLab**: status, create with the remote added, a failed pipeline with its job's log, the states in one
   vocabulary, a merge request, a release, variable names asked for by name so no value leaves the server, visibility,
   a person's projects and a group's, a pipeline started, topics, a file and a folder.
 - **The process door**: a tool found on the PATH it was given and nowhere else; output gathered; a missing tool; a
-  tool that does not answer ended; every child told not to ask, its environment passed as it came; standard input
+  tool that does not answer ended; every child told not to ask, its environment passed as it came (a command's own
+  variables laid over it, kept by name alone in a recording); standard input
   closed, or holding the one thing given (read by the child, absent from the command's line, print and dump; a child
   that reads none of it harms nothing); a detached start that writes its log, runs where it was told, is handed no
   descriptor of ours (one held open without close-on-exec is checked), runs on after the start answered, and is
   stopped and waited for; recorded answers in order, longest key first.
-- **The agent**: its record; the schema a model sees (26 fields, `action` a choice of 19, no field for a token);
+- **The agent**: its record; the schema a model sees (28 fields, `action` a choice of 20, no field for a token);
   where it is available, what it requires, what it keeps and makes (`cli` and `login` among its kinds); the tokens it
   may be handed (`GH_TOKEN`, `GITLAB_TOKEN`, each with why and an https page); the guide's sentences, one paragraph; a
   call through the roster for each phase; an acting call's `did`, `made`, `expected` and kept route; a delete as
   `removed` and not owed; refusals crossing as their kind.
-- **The declaration** (`GitActionsTests`): Granite's `AgentActionCheck` finds nothing in it; the 21 actions are
-  `GitAction`'s 19 then `route` and `verify`, each with its effect, reads, requires, makes, gives and may-give read off
+- **The declaration** (`GitActionsTests`): Granite's `AgentActionCheck` finds nothing in it; the 22 actions are
+  `GitAction`'s 20 then `route` and `verify`, each with its effect, reads, requires, makes, gives and may-give read off
   `GitAction`, and the defaults `GitMoment.bare` chooses (status in sourcing and craft, route in strategizing, verify in
   test); `setup` alone knows `clis`, one row per host, each the CLI it installs; the core's keys (`GitAnswerKey`) are
   the answer's own `CodingKeys` and `output` exactly those, read whole (no stop); the fields an action reads are the
@@ -131,12 +168,20 @@ What it pins:
   (`AnyAgentPackage.perform`, which holds the answer): a bare call in each phase, `show`, a `create` and a `delete`
   keep the answer standard and their declaration; a `create` answer without its `remote` and with a key it does not
   give is refused in so many words; `tag`, `release` and `rename` without what they require are refused as `input`.
+  `history` looks, is the default nowhere, reads `host`, `owner`, `name`, `number`, `url` and `into`, gives `host`,
+  `repository` and `history` and may give `signin`; through the door in each of the four phases, a private pull
+  request gh's login cannot see answers GH_TOKEN asked for by name, which Granite's check passes with the agent's
+  declared secrets.
 - **Login through the roster** (`GitSigninTests`, the stand-in `gh` and the real `ProcessRunner`): a `signin`
   interaction with the page and code that Granite's check passes, answered while the sign-in waits, which runs on
   after the call; the login read back by a later call once the person finished; a token the host holds reaching only
   the CLI's standard input (not its arguments, not the answer); GitLab's token asked for by name, the interaction
   carrying no key but a secret's own; after the page and after a token, `gh auth setup-git` writing `gh`'s helper
-  into a git config of the test's own (`GIT_CONFIG_GLOBAL`), read back by the real git.
+  into a git config of the test's own (`GIT_CONFIG_GLOBAL`), read back by the real git. `history` of a private pull
+  request with gh signed out: the stand-in `curl` asked first and answering 404, gh's sign-in started and answered as
+  a `signin` interaction; once the person entered the code, the same call read as that login (`mara`), fetched the
+  head from a fixture origin into its store and wrote the records, nothing written in the host's folder, no
+  `auth setup-git` run. Both answers pass Granite's checks in all four phases.
 
 ## The stand-ins
 
@@ -153,7 +198,14 @@ test names (`GIT_SIGNIN_STATE`). It answers `--version`, `config get git_protoco
 a page as `gh` does with no terminal, then waits until the test says the person entered it (at most 30 seconds) and
 signs in, and `auth setup-git`, which writes its helper as `gh` does into the file `GIT_CONFIG_GLOBAL` names and
 refuses when none is named, so no test touches a person's git config. It writes every command line it was given, so
-a test reads that no token was an argument.
+a test reads that no token was an argument. For `history` it answers `api user` with its login and `api` (a REST
+route, or `api graphql` by the query's name and cursor) from recorded files in the folder `GIT_SIGNIN_API` names, as
+`gh api --include` prints them, and 404 for a route with none; beside it a stand-in `curl` answers a reader with no
+login from the same folder's `anonymous/`, or 404, so no test's `curl` reaches the network.
+
+`GIT_STAND` does not reach `history`: the stand rewrites github.com through the git config `GIT_CONFIG_GLOBAL` names,
+which `history`'s isolated fetch sets aside on purpose (`/dev/null`), and its `gh` answers none of `history`'s reads.
+`history` is held by its own fixture origin and the stand-ins above instead.
 
 What the stand run pins: the stand-ins are the tools found on the PATH; a new project beside two repositories of one
 organization is routed to that organization, refused in strategizing, then created private, pushed and read back,
@@ -174,6 +226,13 @@ commands in 33 shapes are not reproduced.
 
 ### The suite
 
+*2026-12-06 · `history`*: `taskpolicy -b swift test` passed: 285 tests, 8 of them gated and skipped (GitCoreTests
+254, GitAgentTests 31), in 32 s at background priority. New: `HistoryTests` (28), `HistoryMergeTests` (4),
+`PullLinkTests` (3), `history` through the door in `GitActionsTests` and `GitSigninTests`, and a gated live test.
+Every `history` answer of GitCore's suite was held to its declaration (`HeldRun`), and both of the agent's (a sign-in
+and a read) to Granite's checks in all four phases. The fixture origin's git runs the real binary
+(`xcrun -f git`), not `/usr/bin`'s shim, which costs about 300 ms a run at background priority.
+
 *2026-12-06 · declared actions*: `taskpolicy -b swift test` passed: 247 tests, 7 of them gated and skipped
 (GitCoreTests 219, GitAgentTests 28). Every answered run in GitCoreTests is now held to its action's declaration
 (`HeldRun`); changing one table on purpose (`push` giving `remote`, `release` making no `tag`) failed the seven tests
@@ -188,6 +247,14 @@ that showed it, naming the key and the kind, and was put back.
 *2026-12-05 · recorded answers*: `swift test` passed: 198 tests, 7 of them gated and skipped.
 
 ### Gated suites
+
+*2026-12-06 · `history`*: `GIT_BUILD=1 taskpolicy -b swift test --filter GitBuildTests` passed (169 s at background
+priority): everything below, and `history` over the wire on recorded answers, in sourcing, for a private pull request
+gh's login cannot see: GH_TOKEN asked for by name (`private-or-missing`), `into` left out written as the agent's own
+folder, nothing in the project.
+
+*2026-12-06 · `history`*: `GIT_STAND` passed: 5 tests, 113 s at background priority. The flows are unchanged;
+`history` is not among them (above).
 
 *2026-12-06 · declared actions*: `GIT_BUILD=1 taskpolicy -b swift test --filter GitBuildTests` passed (331 s at
 background priority, beside other release builds): everything below, and the entry now carries the 21 actions, `clis`

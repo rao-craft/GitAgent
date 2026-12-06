@@ -30,7 +30,7 @@ The folder, the person's ask, the phase and the tokens the host holds for it rid
 ```swift
 public static let phases: [AgentPhase] = [.sourcing, .strategizing, .craft, .test]
 public static let requires: [AgentRequirement] = [.internet]
-public static let keeps: String? = "the routes it has used (which owner each project's repository went under) and a sign-in it started while the person finishes it, on this Mac only"
+public static let keeps: String? = "the routes it has used (which owner each project's repository went under), a sign-in it started while the person finishes it, and the pull requests `history` read when the call named no folder of its own, on this Mac only"
 public static let secrets: [AgentSecret] = GitHost.allCases.map(secret)   // GH_TOKEN, GITLAB_TOKEN
 public static let lanes: Int? = 1
 ```
@@ -56,13 +56,15 @@ public static let lanes: Int? = 1
   `{"routes": [{"folder", "host", "owner", "name", "at"}]}`, a route kept after a create or a push that was read back
   and forgotten when its repository is deleted or renamed; and while a sign-in waits on the person,
   `signin/github.json` (`{"host", "pid", "url", "code", "started"}`) beside `signin/github.log`, what the CLI's
-  sign-in prints, both forgotten once the login is read back. With no folder from the host, nothing is kept: a sign-in
-  still runs, its log in a temporary folder, and a later call does not find it.
+  sign-in prints, both forgotten once the login is read back; and a `history` call that named no `into` writes there,
+  under `history/` (below). With no folder from the host, nothing is kept: a sign-in still runs, its log in a
+  temporary folder, and a later call does not find it, and `history` asks for `into`.
 - **The tokens it may be handed** (`secrets`): `GH_TOKEN` (a classic personal access token with `repo`, `read:org`,
   `gist` and `workflow`, made at `https://github.com/settings/tokens/new?scopes=repo,read:org,gist,workflow&description=gh`)
   and `GITLAB_TOKEN` (`api` and `write_repository`, made at
   `https://gitlab.com/-/user_settings/personal_access_tokens?name=glab&scopes=api,write_repository`). The host hands
-  a call the ones it holds (`context.host.secret(_:)`); `login` alone reads them.
+  a call the ones it holds (`context.host.secret(_:)`); `login` signs the CLI in with one, and `history` reads with a
+  held `GH_TOKEN` (below).
 
 ## What a call takes
 
@@ -83,11 +85,13 @@ One tool. Every field is optional.
 | `tag` | `tag`, `release`, `show` | the tag |
 | `title`, `body`, `notes` | `pr`, `release`, `tag` | the title; the body or notes as text, or `notes`, a file in the project that holds them. For `tag`, `title` is the tag's message |
 | `files` | `release` | files the release carries, relative to the project's folder |
-| `number` | `show`, `pr` | a pull request's number |
+| `number` | `show`, `pr`, `history` | a pull request's number |
 | `workflow` | `workflow`, `runs` | a workflow by its file or its name |
 | `run`, `commit`, `watch` | `runs`, `show` | one run by id; a commit's runs and checks; `watch: true` follows a run to its end |
 | `path` | `show` | a file or folder of the repository, read from the host |
 | `what`, `limit` | `list` | `repositories`, `pulls`, `releases`, `tags`, `workflows`; how many (20, at most 100) |
+| `url` | `history` | a pull request's link on github.com, in any of the forms below, its tail and fragment kept; or `owner/name#7` |
+| `into` | `history` | an absolute folder outside the project's, where its commits and records are written; left out, the agent's own folder |
 
 Each action is handed only the fields it reads (`GitAction.reads`, below): the run leaves every other field out
 before the action runs (`GitRequest.reading`), so what it declares it reads is what it is given. Three actions require a
@@ -97,7 +101,8 @@ next one, for a host that calls it some other way. `list` with `what: tags` says
 
 There is no field for a token, a password or a key, and there never will be: the CLI's own login is the login. A
 token reaches the agent only beside the call, from the host, by a name it declares (`secrets`), and goes only to the
-CLI's standard input.
+CLI's standard input, or for `history` to the environment of the one `gh` or `git` child that reads with it
+(`GH_TOKEN`).
 
 ## What it declares
 
@@ -116,6 +121,7 @@ answer that breaks them is refused as `answer`. Every outcome in GitCore's own s
 | `show` | looks | | `host`, `owner`, `name`, `branch`, `tag`, `number`, `commit`, `path` | | | `host`, `repository` | `remote`, `checks`, `pull`, `release`, `file`, `commit` |
 | `runs` | looks | | `host`, `owner`, `name`, `branch`, `workflow`, `run`, `commit`, `watch`, `limit` | | | `host`, `repository` | `checks`, `runs`, `run`, `log` |
 | `secrets` | looks | | `host`, `owner`, `name` | | | `host`, `repository`, `secrets` | |
+| `history` | looks | | `host`, `owner`, `name`, `number`, `url`, `into` | | | `host`, `repository`, `history` | `signin` (no reader could see it) |
 | `create` | acts | | `host`, `owner`, `name`, `description`, `public`, `visibility`, `homepage` | | repository, push | `host`, `repository`, `remote`, `did` | |
 | `push` | acts | | `branch`, `force` | | push | `host`, `repository`, `did` | |
 | `tag` | acts | | `tag`, `title` | `tag` | tag | `host`, `repository`, `convention`, `did` | |
@@ -135,10 +141,10 @@ answer that breaks them is refused as `answer`. Every outcome in GitCore's own s
 `setup` knows one table, `clis`, read from `host`, by host: `github` sets `cli` tool `gh`, `gitlab` sets `cli` tool
 `glab`. The rows are `GitHost`, the table every call reaches its host's CLI through.
 
-The line a host shows its model, as `AgentActionStatement.line` renders it (1,301 characters, 172 words):
+The line a host shows its model, as `AgentActionStatement.line` renders it (1,360 characters, 179 words):
 
 ```
-Actions, by `action` (left out, the phase's default): status (looks; default in sourcing, craft; gives host?, repository?, folder?, remote?, checks?, signin?); owners (looks; gives owners, host?); list (looks; gives host?, repository?, repositories?, pulls?, releases?, tags?, convention?, workflows?); show (looks; gives host, repository, remote?, checks?, pull?, release?, file?, commit?); runs (looks; gives host, repository, checks?, runs?, run?, log?); secrets (looks; gives host, repository, secrets); create, settings, visibility (acts; gives host, repository, remote, did); push, mirror, delete (acts; gives host, repository, did); tag(tag) (acts; gives host, repository, convention, did); release(tag) (acts; gives host, repository, release, did, convention?); pr (acts; gives host, repository, pull, did); workflow (acts; gives host, repository, run?, log?, did?); setup (acts; gives host, cli, did); login (acts; gives host, signin, did?); rename(to) (acts; gives host, repository, did); route (looks; only as the default in strategizing; gives folder, convention, host?, repository?, remote?, route?); verify (looks; only as the default in test; gives folder, host?, repository?, remote?, checks?, runs?, run?, log?). Knows clis by host, read from `host`, setting cli tool: github, gitlab.
+Actions, by `action` (left out, the phase's default): status (looks; default in sourcing, craft; gives host?, repository?, folder?, remote?, checks?, signin?); owners (looks; gives owners, host?); list (looks; gives host?, repository?, repositories?, pulls?, releases?, tags?, convention?, workflows?); show (looks; gives host, repository, remote?, checks?, pull?, release?, file?, commit?); runs (looks; gives host, repository, checks?, runs?, run?, log?); secrets (looks; gives host, repository, secrets); history (looks; gives host, repository, history, signin?); create, settings, visibility (acts; gives host, repository, remote, did); push, mirror, delete (acts; gives host, repository, did); tag(tag) (acts; gives host, repository, convention, did); release(tag) (acts; gives host, repository, release, did, convention?); pr (acts; gives host, repository, pull, did); workflow (acts; gives host, repository, run?, log?, did?); setup (acts; gives host, cli, did); login (acts; gives host, signin, did?); rename(to) (acts; gives host, repository, did); route (looks; only as the default in strategizing; gives folder, convention, host?, repository?, remote?, route?); verify (looks; only as the default in test; gives folder, host?, repository?, remote?, checks?, runs?, run?, log?). Knows clis by host, read from `host`, setting cli tool: github, gitlab.
 ```
 
 ## The actions
@@ -153,6 +159,92 @@ Actions, by `action` (left out, the phase's default): status (looks; default in 
 | `show` | `remote`; or with `number` a `pull` (body, files, head commit, commits); with `tag` a `release` and its assets; with `commit` a `commit` and its `checks`; with `path` a `file` (text up to 12,000 characters, or a folder's entries) |
 | `runs` | `runs`, newest first; with `commit` that commit's, and its `checks`; with `run` that `run` and its jobs. A failed run comes with the steps that failed and `log`, the end of what it printed (6,000 characters, whole lines). `watch: true` looks again until nothing is still going or the time for watching is up; in test it is on without being asked |
 | `secrets` | `secrets`: names only. No call reads a value |
+| `history` | `history`: a pull request's whole record from GitHub, in any state, read into a folder of the caller's (below) |
+
+### `history`
+
+A pull request as GitHub records it, for an agent or a model that reviews it (prreview asks it through its host): its
+pushed commits fetched into a bare repository, and GitHub's own records written beside it, every page, into a folder
+outside the project's that the caller names. It looks: nothing changes on GitHub or in the project, gh's login and
+git's config are left as they are, and it is available in every phase.
+
+**The pull request.** `url` names it, in any state (open, a draft, closed without merge, merged by any method, its
+head branch or fork deleted, force-pushed), from any repository on github.com: the folder's is never read. Or
+`number`, with `owner` and `name` for a repository that is not the folder's, else of the folder's GitHub remote. A
+link is read by one grammar, the same table prreview holds its own parser to (`Tests/Fixtures/links.json`):
+
+- `http` or `https` in any case, or no scheme; `github.com` or `www.github.com` in any case;
+- `/<owner>/<name>/pull/<number>`, then any tail (`/files`, `/commits/<sha>`, `/files/<a>..<b>`, `/checks`), a
+  trailing slash, a query, a fragment (`#discussion_r101`, `#issuecomment-202`, `#diff-<sha256 of the path>R14`);
+- or `<owner>/<name>#<number>`; whitespace and one pair of angle brackets trimmed; a trailing `.git` dropped; the case
+  given kept.
+
+Another host (GitLab, GitHub Enterprise) and GitHub's API address are `call`; anything else that is not a pull
+request's link is `input`. A `url` and an `owner`, `name` or `number` that name another pull request are `call`.
+
+**`into`.** Absolute (else `input`), and neither the project's folder nor inside it, each read through symlinks
+(else `call`). Left out, `history/` in the agent's own folder. Into it:
+
+```
+<into>/<owner>/<name>.git/                             the bare repository: one per GitHub repository, kept across calls
+<into>/<owner>/<name>/pull/<N>/records/<record>.json   GitHub's records of this read, replaced whole by each read
+```
+
+`owner` and `name` are GitHub's own case. A read writes into `.reading-<8 hex>` beside `records` and swaps it in once
+every record is written, so a reader sees one read's records, whole; a read refused part way leaves the previous ones.
+Each file is canonical JSON (sorted keys, slashes as they are). The store has no remote and no credential: each fetch
+names `https://github.com/<owner>/<name>.git` itself, under an isolated git config (`GIT_CONFIG_GLOBAL=/dev/null`,
+`GIT_CONFIG_NOSYSTEM=1`), with `gh` as git's credential helper on that fetch's own command line.
+
+**Who reads**, in order, each asking `GET repos/<o>/<r>/pulls/<n>`; the first that answers 200 reads everything:
+
+1. gh's own login (`gh auth status`, then `gh api --include`);
+2. a GH_TOKEN the host holds, through `gh` with `GH_TOKEN` in that child's environment alone (who it reads as:
+   `gh api user --jq .login`, in the same environment);
+3. no one, through `curl --include` (`-q`, so no `.curlrc`; no header carries a token), for a public repository.
+   GitHub's GraphQL API answers no anonymous caller, so `header`, `timeline`, `threads` and `edits` are in `unread`
+   and `timeline-rest.json` is read instead; GitHub allows 60 requests an hour to an address with no login, and
+   `rate.core` says how many are left.
+
+When every reader that tried answered 404, the best of them asks `GET repos/<o>/<r>`: a repository that answers has no
+such pull request, which is the call's (`call`); one that does not is private or missing to every reader:
+
+| No reader could see it, because | `reason` | The answer | `signin.state` | `interactions` |
+|---|---|---|---|---|
+| gh is missing, and no one else could read it | | refused as `device`, with the sentence that names `setup` | | |
+| GitHub refused a held token, or gh's login (401) | `token-refused` | GH_TOKEN asked for by name | `asked` | `secret` |
+| gh is signed in, or a token is held, and it sees no such pull request | `private-or-missing` | GH_TOKEN asked for by name: one of an account that can see it. No web sign-in is started, which would replace gh's login | `asked` | `secret` |
+| gh is signed out, no token is held, and GitHub shows no one the repository | `signed-out` | gh's own sign-in, as `login` starts it (`gh auth login --web --hostname github.com`, detached), or one still waiting said again | `waiting` | `signin` |
+
+The `signin` facts, the interactions and the problem are `login`'s own; the notes and the problem name `history` as
+the call to make again. `history` never signs gh in with a token, never runs `gh auth setup-git`, and expects nothing.
+
+**What it reads**, each REST list `per_page=100&page=k` until a short page and each GraphQL connection `first: 100`
+until `hasNextPage` is false, one process a page, nothing stopped short:
+
+| File | From | What it holds |
+|---|---|---|
+| `pull.json` | REST `pulls/N` | the pull request as GitHub answered it |
+| `commits.json`, `files.json` | REST `pulls/N/commits`, `pulls/N/files` | GitHub lists at most 250 commits and 3,000 files: a capped list says `cap`, `complete: false` and a `history` problem |
+| `reviews.json`, `review-comments.json`, `issue-comments.json` | REST `pulls/N/reviews`, `pulls/N/comments`, `issues/N/comments` | each list, every page |
+| `header.json` | GraphQL `GitHistoryHeader` | the pull request and every revision of its body |
+| `timeline.json` | GraphQL `GitHistoryTimeline` | every timeline item, with no type filter: force pushes, renames, review requests, reviews, comments, merges |
+| `threads.json` | GraphQL `GitHistoryThreads` | each review thread: resolved, outdated, by whom, its first comment |
+| `edits.json` | GraphQL `GitHistoryEdits`, `GitHistoryEditsMore` | every revision of each edited comment and review, by node id |
+| `timeline-rest.json` | REST `issues/N/timeline` | read with no login only |
+| `checks.json` | REST `commits/<sha>/check-runs`, `commits/<sha>/status` | each commit's checks, and each pushed head's GitHub still has |
+| `unserved-commits.json` | REST `commits/<sha>` | each replaced head git could not fetch, and its parents down to the store (404 or 422 when GitHub no longer has it) |
+
+**What it fetches**: `+refs/pull/N/head` (which GitHub keeps for every pull request, in the base repository, whatever
+became of its branch or fork) and the base branch by name, the base retried head-only when its branch is gone; then by
+sha the base commit, the merge commit, and each force push's before and after, each kept under
+`refs/history/N/seen/<sha>`. `refs/pull/N/merge` is in no command: it is GitHub's trial merge, there only while the
+pull request is open. A sha git says GitHub does not serve is in `unfetched` with git's words; a force push with no
+sha, as `no-sha`.
+
+**How it merged** (`pull.merged.kind`), read from the store alone: two parents, the second the head, `merge`; one
+parent carrying the pull request's whole patch (`git patch-id --stable`), `squash`; the pull request's commits replayed
+in order, `rebase`; anything else, `unknown`.
 
 ### To act
 
@@ -301,7 +393,7 @@ GoReleaser file; a `release:` target in a `Makefile`; a `release` script in `pac
 ## What a call answers
 
 A `GitResult` in `granite-answer/1`, with no file (`paths: []`). `action` is the answer standard's own key: one of the
-21 declared actions, the one the call named or its phase's default. Beside the standard's keys an answer carries
+22 declared actions, the one the call named or its phase's default. Beside the standard's keys an answer carries
 exactly the keys its action gives and may give (above), never another. A `create`, while a build is at work:
 
 ```json
@@ -345,14 +437,36 @@ exactly the keys its action gives and may give (above), never another. A `create
   route: the name is taken), `route` (the route could not be kept), `remote` (the folder's `origin` could not be
   rewritten after a rename), `signin` (a login that waits on the person: a page to finish, or a token to enter),
   `credential` (after a login it made, git's credential helper for the host is not `gh`'s: a push over https may not
-  use that login).
+  use that login), `history` (a record `history` read is not whole: GitHub caps the list).
 - **`interactions`**: what the call asks a client to do, `[]` when nothing: `signin` (open `url`, enter `code`) while
   a sign-in waits, `secret` (let the person enter the token `name` into the host) while one is asked for. A client
   that shows neither loses nothing: `notes` and `signin` say the same.
 - **The facts**, each under its own key and only when the call read it: `folder`, `remote`, `checks`, `route`,
   `owners`, `repositories`, `pulls`, `pull`, `releases`, `release`, `tags`, `convention`, `workflows`, `runs`, `run`,
-  `log`, `secrets`, `file`, `commit`, `cli` (`setup`: the tool and its version), `signin` (`login`, `status`: the
-  host, `state` (`signedIn`, `waiting`, `ended`, `asked`), `user`, `url`, `code`, `secret`, `started`; never a token).
+  `log`, `secrets`, `file`, `commit`, `cli` (`setup`: the tool and its version), `signin` (`login`, `status`,
+  `history`: the host, `state` (`signedIn`, `waiting`, `ended`, `asked`), `user`, `url`, `code`, `secret`, `started`;
+  never a token), `history` (below).
+
+`history` (`git-history/1`), read:
+
+```json
+{"format": "git-history/1", "number": 7, "url": "https://github.com/harbor/tidebook/pull/7",
+ "link": {"given": "https://github.com/harbor/tidebook/pull/7/files#discussion_r101", "tail": "files", "fragment": "discussion_r101"},
+ "into": "/Users/me/support/history",
+ "access": {"read": true, "as": "gh", "user": "dev-one", "visibility": "public", "tried": [{"as": "gh", "user": "dev-one", "status": 200}]},
+ "pull": {"title": "Read tides in batches", "state": "merged", "author": "dev-one", "created": "2026-03-01T10:20:00Z", "updated": "2026-03-01T11:00:00Z",
+          "head": {"ref": "batch-reads", "sha": "b6…"}, "base": {"ref": "main", "sha": "m3…"},
+          "merged": {"sha": "s1…", "at": "2026-03-01T11:00:00Z", "by": "dev-two", "kind": "squash"}},
+ "store": {"path": "/Users/me/support/history/harbor/tidebook.git", "head": "refs/history/7/head", "base": "refs/history/7/base", "seen": "refs/history/7/seen/"},
+ "records": [{"name": "pull", "path": "/Users/me/support/history/harbor/tidebook/pull/7/records/pull.json", "source": "rest", "count": 1, "pages": 1, "complete": true}, "…"],
+ "fetched": [{"sha": "b6…", "as": "head", "ref": "refs/history/7/head"}, "…"],
+ "unfetched": [{"sha": "1111111111111111111111111111111111111111", "as": "before", "why": "not-served",
+                "said": "fatal: remote error: upload-pack: not our ref 1111111111111111111111111111111111111111"}],
+ "unread": [], "rate": {"core": {"limit": 5000, "remaining": 4971, "reset": "2026-03-01T11:00:00Z"}}}
+```
+
+A sign-in answer (`access.read: false`, with `reason`) carries only `format`, `number`, `url`, `link`, `into` and
+`access`, beside `signin` and its interaction.
 - **`notes`**: one sentence each, what was done or found first.
 
 ## How it refuses
@@ -372,16 +486,20 @@ falls back to another way.
 | `reach` | The login is not allowed (403); deleting without the `delete_repo` scope | who can grant it; `gh auth refresh -h github.com -s delete_repo` |
 | `reach` | A change exited clean and its read-back disagrees | look at the host, then call again: it is not said to be done |
 | `call` | Which owner; a name that is taken; an acting call in a phase that changes nothing; a guarded action without the person's word; a branch that is not the folder's; a rejected push; a tag that is out; a release in a repository with its own script | each says what to give or do |
-| `input` | A file that is not there; a name no host takes; an action it does not have; `tag` or `release` with no `tag`, `rename` with no `to` (at Granite's door, before a runner starts) | give one that is |
+| `reach` | `history`: SAML single sign-on the login is not authorized for; GitHub's rate limit; a page or a fetch that did not answer in its time; GitHub's side failing | authorize it at the page `X-GitHub-SSO` names; call again after the reset it says (in ISO 8601); try again |
+| `call` | `history`: a link to another host or to GitHub's API; GitLab; no pull request named, or two; a repository that answers with no such pull request; `into` in the project's folder, or no `into` and no folder of its own | each says what to give |
+| `input` | A file that is not there; a name no host takes; an action it does not have; `tag` or `release` with no `tag`, `rename` with no `to` (at Granite's door, before a runner starts); a `url` that is no pull request's link; an `into` that is not absolute | give one that is |
 
 ## The commands it runs
 
 Every process goes through one door, `CommandRunning`. `ProcessRunner` finds the tool by name on the PATH of the
 environment it was started with (no path is built in), passes that environment on as it came, adds
 `GH_PROMPT_DISABLED=1`, `GH_NO_UPDATE_NOTIFIER=1`, `GH_PAGER=cat`, `NO_PROMPT=1`, `GIT_TERMINAL_PROMPT=0`,
-`GIT_PAGER=cat`, `PAGER=cat`, `NO_COLOR=1`, closes standard input (or writes the one thing a command is given, a
-token, and closes it: `Command.input`, which no command line, print or dump shows), and ends a child that does not
-answer in its time.
+`GIT_PAGER=cat`, `PAGER=cat`, `NO_COLOR=1`, lays a command's own variables over it last (`Command.environment`:
+`history`'s isolated git config, and `GH_TOKEN` for the one child that reads with a held token; kept by name alone,
+never in a line, a print or a dump), closes standard input (or writes the one thing a command is given, a token, and
+closes it: `Command.input`, which no command line, print or dump shows), and ends a child that does not answer in its
+time.
 
 A sign-in that waits on the person is started detached (`start`): `posix_spawn` in a session of its own, standard
 input `/dev/null`, standard output and error its log, and no other descriptor of the runner handed down, so the
@@ -390,13 +508,19 @@ end it by its id.
 
 Time limits (`GitLimits`): 60 seconds for a call, 300 for a push or an upload, 600 for watching runs with 5 between
 looks, 20 for a started run or a pushed commit's run to show up, 600 for an install, 20 for a sign-in to print its
-page.
+page, 600 for one of `history`'s fetches (a page of its reads is a call).
 
 The folder's own git: `rev-parse`, `symbolic-ref`, `log -1`, `config --get remote.<name>.url` (the address as the
 folder writes it), `status --porcelain`, `ls-remote <remote> <ref>` (a tag with its `^{}` beside it), `for-each-ref`,
 `cat-file -e`, `rev-list --left-right --count`, `push`, `tag`, `remote add`, `remote set-url` (after a rename only). It never
-fetches, pulls, commits, checks out or resets. Of git's own config outside the folder it reads one key, after a login it
+fetches, pulls, commits, checks out or resets in the folder. Of git's own config outside the folder it reads one key, after a login it
 made: `config --global --get-all credential.https://github.com.helper`.
+
+`history`'s store, under `into` alone: `init --bare`, `config gc.auto 0`, `-c credential.helper= -c
+credential.https://github.com.helper=!<gh> auth git-credential fetch --quiet --no-tags --no-write-fetch-head
+--no-recurse-submodules https://github.com/<o>/<r>.git <refspecs>` (no helper at all when it reads with no login),
+`rev-parse --verify`, `cat-file -e`, `update-ref`, `rev-list`, `merge-base`, `diff`, `diff-tree -p`, `patch-id
+--stable`.
 
 | | GitHub (`gh`) | GitLab (`glab`) |
 |---|---|---|
@@ -422,6 +546,7 @@ made: `config --global --get-all credential.https://github.com.helper`.
 | Sign in with a page | `auth login --web --hostname github.com`, detached | none without a terminal: the token is asked for |
 | Sign in with a token | `auth login --hostname github.com --with-token`, the token on stdin | `auth login --hostname gitlab.com --stdin`, the token on stdin |
 | git's credential helper (after a login it made, on https) | `auth setup-git --hostname github.com`, read back by git's config | none |
+| A pull request's history (`history`) | `api --include -H Accept: application/vnd.github+json -H X-GitHub-Api-Version: 2022-11-28 <route>`, one page each; `api graphql --include -f query=… -f owner=… -f name=… -F number=… [-f after=…]`; with no login, `curl -q --silent --show-error --include --max-time 60 … https://api.github.com/<route>` | none: GitHub only, for now |
 
 Watching is the agent's own: it reads `run list` or `run view` again until nothing is going or its time is up. It
 does not use `gh run watch`, whose time it cannot bound, or `glab ci view`, which needs a terminal.

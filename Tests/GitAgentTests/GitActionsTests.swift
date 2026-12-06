@@ -71,7 +71,7 @@ final class GitActionsTests: XCTestCase {
     }
 
     func testTheLineIsTheDeclarations() {
-        XCTAssertEqual(AgentActionStatement.line(package), "Actions, by `action` (left out, the phase's default): status (looks; default in sourcing, craft; gives host?, repository?, folder?, remote?, checks?, signin?); owners (looks; gives owners, host?); list (looks; gives host?, repository?, repositories?, pulls?, releases?, tags?, convention?, workflows?); show (looks; gives host, repository, remote?, checks?, pull?, release?, file?, commit?); runs (looks; gives host, repository, checks?, runs?, run?, log?); secrets (looks; gives host, repository, secrets); create, settings, visibility (acts; gives host, repository, remote, did); push, mirror, delete (acts; gives host, repository, did); tag(tag) (acts; gives host, repository, convention, did); release(tag) (acts; gives host, repository, release, did, convention?); pr (acts; gives host, repository, pull, did); workflow (acts; gives host, repository, run?, log?, did?); setup (acts; gives host, cli, did); login (acts; gives host, signin, did?); rename(to) (acts; gives host, repository, did); route (looks; only as the default in strategizing; gives folder, convention, host?, repository?, remote?, route?); verify (looks; only as the default in test; gives folder, host?, repository?, remote?, checks?, runs?, run?, log?). Knows clis by host, read from `host`, setting cli tool: github, gitlab.")
+        XCTAssertEqual(AgentActionStatement.line(package), "Actions, by `action` (left out, the phase's default): status (looks; default in sourcing, craft; gives host?, repository?, folder?, remote?, checks?, signin?); owners (looks; gives owners, host?); list (looks; gives host?, repository?, repositories?, pulls?, releases?, tags?, convention?, workflows?); show (looks; gives host, repository, remote?, checks?, pull?, release?, file?, commit?); runs (looks; gives host, repository, checks?, runs?, run?, log?); secrets (looks; gives host, repository, secrets); history (looks; gives host, repository, history, signin?); create, settings, visibility (acts; gives host, repository, remote, did); push, mirror, delete (acts; gives host, repository, did); tag(tag) (acts; gives host, repository, convention, did); release(tag) (acts; gives host, repository, release, did, convention?); pr (acts; gives host, repository, pull, did); workflow (acts; gives host, repository, run?, log?, did?); setup (acts; gives host, cli, did); login (acts; gives host, signin, did?); rename(to) (acts; gives host, repository, did); route (looks; only as the default in strategizing; gives folder, convention, host?, repository?, remote?, route?); verify (looks; only as the default in test; gives folder, host?, repository?, remote?, checks?, runs?, run?, log?). Knows clis by host, read from `host`, setting cli tool: github, gitlab.")
     }
 
     /// No sentence of the summary, the guide or a field's note names what a call with no action does beside a phase: the
@@ -113,6 +113,32 @@ final class GitActionsTests: XCTestCase {
                         "`pulls` is not a key `create` gives: it gives `host`, `repository`, `remote`, `did`"])
     }
 
+    func testHistoryLooksInEveryPhaseAndItsSignInAnswerPassesTheCheck() async throws {
+        let declared = try XCTUnwrap(GitAgent.actions.first { $0.name == "history" })
+        XCTAssertEqual(declared.effect, .looks)
+        XCTAssertEqual(declared.reads, ["host", "owner", "name", "number", "url", "into"])
+        XCTAssertEqual(declared.required, [])
+        XCTAssertEqual(declared.gives, ["host", "repository", "history"])
+        XCTAssertEqual(declared.mayGive, ["signin"])
+        XCTAssertEqual(declared.makes, [], "what it writes is the caller's folder's, never a thing made on a host")
+        XCTAssertEqual(declared.defaultIn, [])
+        // A private repository gh's login cannot see, in every phase: the token asked for by name, never a refusal.
+        for phase in AgentPhase.allCases {
+            let answer = try await call(["action": "history", "url": "https://github.com/harbor/tidebook/pull/7"], recorded: "history-private.json",
+                                        ask: "review harbor/tidebook#7", phase: phase)
+            XCTAssertEqual(answer["action"], .string("history"), phase.rawValue)
+            XCTAssertEqual(breaks(answer, named: "history", phase: phase), [], phase.rawValue)
+            guard case .array(let interactions)? = answer["interactions"], case .object(let secret)? = interactions.first else {
+                return XCTFail("no interaction in \(phase.rawValue)")
+            }
+            XCTAssertEqual(secret["kind"], .string("secret"))
+            XCTAssertEqual(secret["name"], .string("GH_TOKEN"))
+            guard case .object(let history)? = answer["history"], case .object(let access)? = history["access"] else { return XCTFail("no history") }
+            XCTAssertEqual(access["reason"], .string("private-or-missing"))
+            XCTAssertEqual(history["into"], .string(support.appendingPathComponent("history").path), "left out, the agent's own folder")
+        }
+    }
+
     func testACallThatLeavesOutAFieldItsActionRequiresIsRefusedBeforeItRuns() async throws {
         for (action, field) in [("tag", "tag"), ("release", "tag"), ("rename", "to")] {
             do {
@@ -142,7 +168,8 @@ final class GitActionsTests: XCTestCase {
     /// the agent itself encodes.
     func breaks(_ answer: [String: AgentJSON], named: String?, phase: AgentPhase) -> [String] {
         let own = answer.filter { $0.key != "format" && $0.key != "agent" }
-        return AgentAnswerCheck.problems(in: own, word: package.word, makes: package.makes, directory: GitAgentTests.folder, quiet: phase.changes ? nil : phase)
+        return AgentAnswerCheck.problems(in: own, word: package.word, makes: package.makes, directory: GitAgentTests.folder, quiet: phase.changes ? nil : phase,
+                                         secrets: package.secrets)
             + AgentAnswerCheck.actionProblems(in: own, word: package.word, actions: package.actions, output: package.output,
                                               named: named, phase: phase, phases: package.phases, directory: GitAgentTests.folder)
     }

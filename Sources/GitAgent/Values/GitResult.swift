@@ -36,6 +36,9 @@ public struct GitResult: AgentAnswer, Equatable {
     public var cli: CLIFacts?
     /// Where the CLI stands with its login, as `login` and `status` read it. Never a token.
     public var signin: SigninFacts?
+    /// A pull request's GitHub records and pushed commits, as `history` read them into a folder of the caller's: a
+    /// manifest of files outside the host's folder, never among `paths`.
+    public var history: HistoryFacts?
     /// What the call asks a client to do: open a sign-in page and enter its code (`signin`), or let the person enter
     /// a token by name (`secret`). Empty when it asks nothing.
     public var interactions: [AgentInteraction]
@@ -51,7 +54,7 @@ public struct GitResult: AgentAnswer, Equatable {
     /// writes them as before, in this order.
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case paths, action, host, repository, folder, remote, checks, route, owners, repositories, pulls, pull, releases, release, tags
-        case convention, workflows, runs, run, log, secrets, file, commit, cli, signin, interactions, did, notes, made, expected, problems
+        case convention, workflows, runs, run, log, secrets, file, commit, cli, signin, history, interactions, did, notes, made, expected, problems
     }
 
     public init(_ outcome: GitOutcome) {
@@ -79,6 +82,7 @@ public struct GitResult: AgentAnswer, Equatable {
         commit = outcome.commit
         cli = outcome.cli
         signin = outcome.signin
+        history = outcome.history
         interactions = outcome.signin.map(Self.interactions) ?? []
         did = outcome.did.isEmpty ? nil : outcome.did
         notes = outcome.notes

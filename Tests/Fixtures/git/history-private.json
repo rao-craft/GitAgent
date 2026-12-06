@@ -1,0 +1,22 @@
+[
+ {
+  "command": "gh auth status --active --hostname github.com",
+  "out": "github.com\n  ✓ Logged in to github.com account dev-one (keyring)\n  - Active account: true\n  - Git operations protocol: https\n  - Token: gho_************************************\n  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'\n"
+ },
+ {
+  "command": "gh api --include -H Accept: application/vnd.github+json -H X-GitHub-Api-Version: 2022-11-28 repos/harbor/tidebook/pulls/7",
+  "status": 1,
+  "out": "HTTP/2.0 404 Not Found\r\nContent-Type: application/json; charset=utf-8\r\nX-Github-Request-Id: 0000:0000:000000:000000:00000000\r\n\r\n{\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#get-a-pull-request\",\"status\":\"404\"}",
+  "err": "gh: Not Found (HTTP 404)\n"
+ },
+ {
+  "command": "curl -q",
+  "out": "HTTP/2.0 404 Not Found\r\nContent-Type: application/json; charset=utf-8\r\nX-Github-Request-Id: 0000:0000:000000:000000:00000000\r\n\r\n{\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#get-a-pull-request\",\"status\":\"404\"}"
+ },
+ {
+  "command": "gh api --include -H Accept: application/vnd.github+json -H X-GitHub-Api-Version: 2022-11-28 repos/harbor/tidebook",
+  "status": 1,
+  "out": "HTTP/2.0 404 Not Found\r\nContent-Type: application/json; charset=utf-8\r\nX-Github-Request-Id: 0000:0000:000000:000000:00000000\r\n\r\n{\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#get-a-pull-request\",\"status\":\"404\"}",
+  "err": "gh: Not Found (HTTP 404)\n"
+ }
+]

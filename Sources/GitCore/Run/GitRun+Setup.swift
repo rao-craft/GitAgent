@@ -119,8 +119,9 @@ extension GitRun {
         return outcome
     }
 
-    /// Starts the CLI's sign-in detached, reads the page and code it prints, and answers with them.
-    func start(_ outcome: inout GitOutcome, client: any HostClient, arguments: [String]) async throws -> GitOutcome {
+    /// Starts the CLI's sign-in detached, reads the page and code it prints, and answers with them. `action` is the
+    /// call that reads the login back (`login`, or `history`, which reads the pull request once it is there).
+    func start(_ outcome: inout GitOutcome, client: any HostClient, arguments: [String], for action: String = "login") async throws -> GitOutcome {
         let host = client.host
         // With no folder from the host the sign-in still runs; its log goes to a folder of its own, and nothing is kept.
         let place = signins ?? Signins(folder: FileManager.default.temporaryDirectory.appendingPathComponent("git-signin-\(UUID().uuidString.prefix(8))", isDirectory: true))
@@ -171,24 +172,29 @@ extension GitRun {
                 outcome.problem("signin", "The sign-in could not be kept (\(error.localizedDescription)): a later `login` starts another instead of reading this one back.")
             }
         }
-        waiting(&outcome, record)
+        waiting(&outcome, record, for: action)
         return outcome
     }
 
-    /// An answer that a sign-in waits on the person: its page and code, said for the client and the model alike.
-    func waiting(_ outcome: inout GitOutcome, _ record: Signins.Record) {
+    /// An answer that a sign-in waits on the person: its page and code, said for the client and the model alike, and
+    /// the call that reads it back.
+    func waiting(_ outcome: inout GitOutcome, _ record: Signins.Record, for action: String = "login") {
         let host = record.host
+        let then = action == "login" ? "Then `login` or `status` reads it back." : "Then the same `\(action)` call reads it."
         outcome.signin = SigninFacts(host: host, state: .waiting, url: record.url, code: record.code, started: record.started)
-        outcome.note("Open \(record.url)\(record.code.map { " and enter \($0)" } ?? "") to sign `\(host.tool)` in to \(host.title): it waits for the person for \(Int(Signins.lifetime / 60)) minutes from \(record.started). Then `login` or `status` reads it back.")
-        outcome.problem("signin", "`\(host.tool)` is not signed in until the person finishes at \(record.url): call `login` again once they have.")
+        outcome.note("Open \(record.url)\(record.code.map { " and enter \($0)" } ?? "") to sign `\(host.tool)` in to \(host.title): it waits for the person for \(Int(Signins.lifetime / 60)) minutes from \(record.started). \(then)")
+        outcome.problem("signin", "`\(host.tool)` is not signed in until the person finishes at \(record.url): call `\(action)` again once they have.")
     }
 
-    /// An answer that names the token the CLI signs in with, for the person to enter into the host.
-    func ask(_ outcome: inout GitOutcome, host: GitHost, why: String) {
+    /// An answer that names the token the CLI signs in with, for the person to enter into the host, and the call that
+    /// reads with it once it is there.
+    func ask(_ outcome: inout GitOutcome, host: GitHost, why: String, for action: String = "login") {
         let secret = host.secret
         outcome.signin = SigninFacts(host: host, state: .asked, url: secret.url, secret: secret.name)
-        outcome.note("\(why) The person enters \(secret.name) into the host when it asks: \(secret.why) One is made at \(secret.url). Then call `login` again. Never ask for it in the conversation.")
-        outcome.problem("signin", "`\(host.tool)` is not signed in: it waits on \(secret.name), which the person enters into the host.")
+        outcome.note("\(why) The person enters \(secret.name) into the host when it asks: \(secret.why) One is made at \(secret.url). Then call `\(action)` again. Never ask for it in the conversation.")
+        outcome.problem("signin", action == "login"
+            ? "`\(host.tool)` is not signed in: it waits on \(secret.name), which the person enters into the host."
+            : "`\(action)` waits on \(secret.name), which the person enters into the host.")
     }
 
     /// Ends a kept sign-in: its process stopped when it is still the one started (within its code's life), its record

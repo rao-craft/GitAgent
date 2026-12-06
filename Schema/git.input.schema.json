@@ -12,6 +12,7 @@
         "show",
         "runs",
         "secrets",
+        "history",
         "create",
         "push",
         "tag",
@@ -71,6 +72,10 @@
       ],
       "type" : "string"
     },
+    "into" : {
+      "description" : "for `history`: an absolute folder outside the project's, where the pull request's commits and GitHub's records are written; left out, git's own folder",
+      "type" : "string"
+    },
     "limit" : {
       "description" : "how many items a list answers: 20 when left out, at most 100",
       "type" : "integer"
@@ -84,7 +89,7 @@
       "type" : "string"
     },
     "number" : {
-      "description" : "a pull request's number: to `show` it, or for `pr` to update it",
+      "description" : "a pull request's number: to `show` it, to read its `history`, or for `pr` to update it",
       "type" : "integer"
     },
     "owner" : {
@@ -121,6 +126,10 @@
         "type" : "string"
       },
       "type" : "array"
+    },
+    "url" : {
+      "description" : "for `history`: a pull request's link on github.com, with any tail or `#…` it carries, or `owner/name#7`",
+      "type" : "string"
     },
     "visibility" : {
       "description" : "for `visibility`: `public`, `private` or `internal`; done only when the person's own words say it",

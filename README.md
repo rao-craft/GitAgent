@@ -3,8 +3,9 @@
 Put a project on GitHub or GitLab from Craft, and keep it there. `git` knows where a project's folder stands against
 its remote, works out where a new repository should go, and does the work itself (create, push, tag, release, pull
 request, workflow, settings, mirror) through the host's own CLI: `gh` for GitHub, `glab` for GitLab. It can install
-that CLI and sign it in too. Nothing is said to be done until it has been read back from the host. The model can call
-it on its own in any phase of a turn.
+that CLI and sign it in too, and read a GitHub pull request's whole history, from any repository, in any state, for
+whoever reviews it. Nothing is said to be done until it has been read back from the host. The model can call it on its
+own in any phase of a turn.
 
 ## What you can ask
 
@@ -18,6 +19,7 @@ Why did the last run fail?
 $git make the tidegauge repository public
 $git mirror this to GitLab
 $git sign in to GitHub
+$git read the history of https://github.com/harbor/tidebook/pull/7
 ```
 
 You do not have to name it. `git` lists all four phases of a turn (sourcing, strategizing, craft, test), so Craft's
@@ -59,14 +61,26 @@ model may call it whenever a request is about the project's repository.
   (`GH_TOKEN`, `GITLAB_TOKEN`) it signs the CLI in with that; on GitLab without one, it asks Craft to ask you for it,
   by name, with the page where you make one. After a GitHub login it made, on a Mac whose remotes are written over
   https, it runs `gh auth setup-git` so git pushes with that login; `gh`'s own protocol setting is left as it is.
+- **A pull request's whole history.** `history` reads a GitHub pull request from its link (any form, `/files`,
+  `#discussion_r…` and all) or its number: open, closed, merged by any method, its branch deleted, force-pushed, in a
+  repository that is not the folder's. Its pushed commits are fetched into a repository of their own and GitHub's
+  records (the pull request, commits, files, reviews and their threads, comments and every edit of them, the
+  timeline, each commit's checks) written beside it, every page, into a folder outside your project: the agent's own,
+  or one the caller names. It answers what it wrote, what is whole, and what GitHub no longer has. It reads with
+  `gh`'s login, a token you gave Craft for it, or with no login for a public repository. A private one no login can
+  see is answered with the same sign-in `login` gives (the page and code, or the token asked for by name), so you
+  sign in and the same call reads it. It changes nothing on GitHub, in your project, in `gh`'s login or in git's
+  config, and stores no credential.
 - **No files in your project.** Nothing is written in the project. The routes it keeps (which owner each project
-  went under) and a sign-in it is waiting on live in the agent's own folder on this Mac.
+  went under), a sign-in it is waiting on, and the pull requests `history` read without a folder of the caller's live
+  in the agent's own folder on this Mac.
 
 ## How it works
 
 - **The CLI's own login.** `git` finds `gh` and `glab` on the PATH and runs them as they are signed in. It has no
-  field for a token. A token you give Craft for it reaches only the CLI's standard input during `login`: never an
-  argument, an answer, a note or a file, and never the model. Do not paste one into the chat; Craft keeps it.
+  field for a token. A token you give Craft for it reaches only the CLI's standard input during `login`, or the
+  environment of the one `gh` or `git` that reads with it during `history`: never an argument, an answer, a note or a
+  file, and never the model. Do not paste one into the chat; Craft keeps it.
 - **Nothing waits on a prompt.** Every call is told not to ask and has a time limit. A CLI that does not answer is
   ended, and the call is refused as the host out of reach.
 - **Failures are said, with the fix.** A CLI that is not installed (call `setup`, or `brew install gh`,
@@ -82,9 +96,11 @@ model may call it whenever a request is about the project's repository.
 
 ## What it does not do
 
-- It does not fetch, pull or clone: it reads the remote where it is and leaves the folder's commits to you and to git.
+- It does not fetch, pull or clone into your folder: it reads the remote where it is and leaves the folder's commits
+  to you and to git. `history` fetches a pull request's commits only into its own repository, outside the project.
 - It does not commit. Files not committed are said beside a push, never added for you.
 - It does not merge pull requests, read secret values, or download a release's files.
+- `history` reads GitHub only, for now: not GitLab's merge requests, and not GitHub Enterprise.
 - **GitLab is built from the documentation and has not run against GitLab.** Every `glab` command it uses is one
   `glab`'s documentation gives, and it is tested against recorded answers and a stand-in. Treat the first real run as
   a test ([TESTING.md](TESTING.md)).

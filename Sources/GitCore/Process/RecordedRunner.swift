@@ -6,7 +6,8 @@ import Foundation
 /// A recording's key matches a command that is the key or begins with it and a space; the longest key wins. A key
 /// with several answers gives them in order and repeats the last. A command with no recording answers exit 127 and
 /// says so, which no test passes by accident. A detached start (`onStart`) writes what it prints into its log at once
-/// and runs until a test ends it (`end`) or the agent stops it.
+/// and runs until a test ends it (`end`) or the agent stops it. A command's environment is kept by its names alone,
+/// never a value. Every tool is found at `/recorded/bin/<tool>` unless `paths` says otherwise.
 public final class RecordedRunner: CommandRunning, @unchecked Sendable {
     /// One recording as a file holds it (`GIT_RECORDED`).
     public struct Recording: Codable, Sendable {
@@ -41,8 +42,23 @@ public final class RecordedRunner: CommandRunning, @unchecked Sendable {
     private var asked: [Command] = []
     private var living: Set<Int32> = []
     private var ended: [Int32] = []
+    private var tools: [String: String?] = [:]
 
     public init() {}
+
+    /// Where a tool is found (`locate`); nil makes it one that is not there.
+    public func path(_ tool: String, _ path: String?) {
+        lock.lock()
+        tools[tool] = .some(path)
+        lock.unlock()
+    }
+
+    public func locate(_ tool: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let found = tools[tool] { return found }
+        return "/recorded/bin/" + tool
+    }
 
     /// The recordings a file holds; nil when the environment names none.
     public static func fromEnvironment(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> RecordedRunner? {
@@ -118,7 +134,7 @@ public final class RecordedRunner: CommandRunning, @unchecked Sendable {
     private func begin(_ command: Command, log: String) -> Detached {
         lock.lock()
         defer { lock.unlock() }
-        asked.append(command)
+        asked.append(Self.kept(command))
         let line = command.line
         guard let found = starts.filter({ line == $0.key || line.hasPrefix($0.key + " ") }).max(by: { $0.key.count < $1.key.count }) else {
             return .failed("no recording for: \(line)")
@@ -147,10 +163,17 @@ public final class RecordedRunner: CommandRunning, @unchecked Sendable {
         return ended
     }
 
+    /// A command as it is kept: its environment by names alone.
+    static func kept(_ command: Command) -> Command {
+        var kept = command
+        kept.environment = command.environment?.withheld
+        return kept
+    }
+
     private func answer(_ command: Command) -> CommandResult {
         lock.lock()
         defer { lock.unlock() }
-        asked.append(command)
+        asked.append(Self.kept(command))
         let line = command.line
         var best: Int?
         for (index, rule) in rules.enumerated() {

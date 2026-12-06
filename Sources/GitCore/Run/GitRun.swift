@@ -12,7 +12,8 @@
 //  PIN:  ONLY ON THE PERSON'S OWN WORDS. Changing who can see a repository, renaming it, deleting it and a forced
 //        push are held to what the person asked (`PersonWords`), which the host hands over and no model writes.
 //  PIN:  A TOKEN IS THE HOST'S, HANDED TO ONE COMMAND. `token` reads one the host holds for the agent, by name, and
-//        `login` gives it to the CLI's own token login on its standard input. No request, outcome or note holds it.
+//        `login` gives it to the CLI's own token login on its standard input; `history` reads with it in the
+//        environment of the one `gh` or `git` child that reads (`GH_TOKEN`). No request, outcome, note or file holds it.
 
 import Foundation
 
@@ -27,10 +28,15 @@ public struct GitRun: Sendable {
     public var note: @Sendable (String) -> Void
     /// A token the host holds for the agent, by name (`GH_TOKEN`); nil when it holds none.
     public var token: @Sendable (String) -> String?
+    /// The folder the host gives the agent for what it keeps; nil when it gives none. `history` with no `into` writes
+    /// under it (`history/`).
+    public var support: String?
 
     public init(runner: any CommandRunning, routes: Routes? = nil, signins: Signins? = nil, limits: GitLimits = .standard,
-                note: @escaping @Sendable (String) -> Void = { _ in }, token: @escaping @Sendable (String) -> String? = { _ in nil }) {
+                note: @escaping @Sendable (String) -> Void = { _ in }, token: @escaping @Sendable (String) -> String? = { _ in nil },
+                support: String? = nil) {
         self.runner = runner; self.routes = routes; self.signins = signins; self.limits = limits; self.note = note; self.token = token
+        self.support = support
     }
 
     public func run(_ request: GitRequest) async throws -> GitOutcome {
@@ -56,6 +62,7 @@ public struct GitRun: Sendable {
         case .show: return try await show(request)
         case .runs: return try await runs(request)
         case .secrets: return try await secrets(request)
+        case .history: return try await history(request)
         case .create: return try await create(request)
         case .push: return try await push(request)
         case .tag: return try await tag(request)

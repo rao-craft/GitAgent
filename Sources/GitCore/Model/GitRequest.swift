@@ -39,19 +39,25 @@ public struct GitRequest: Sendable, Equatable {
     public var limit: Int?
     public var topics: [String]?
     public var homepage: String?
+    /// A pull request's link on github.com (any tail, query or fragment), or `owner/name#7`, for `history`.
+    public var url: String?
+    /// The absolute folder outside the project's that `history` writes into.
+    public var into: String?
 
     public init(ask: String? = nil, directory: String? = nil, moment: GitMoment? = nil, action: GitAction? = nil, host: GitHost? = nil,
                 owner: String? = nil, name: String? = nil, description: String? = nil, isPublic: Bool? = nil,
                 visibility: GitVisibility? = nil, to: String? = nil, branch: String? = nil, base: String? = nil, force: Bool? = nil,
                 tag: String? = nil, title: String? = nil, body: String? = nil, notes: String? = nil, files: [String] = [],
                 number: Int? = nil, workflow: String? = nil, run: Int? = nil, commit: String? = nil, path: String? = nil,
-                watch: Bool? = nil, what: GitListing? = nil, limit: Int? = nil, topics: [String]? = nil, homepage: String? = nil) {
+                watch: Bool? = nil, what: GitListing? = nil, limit: Int? = nil, topics: [String]? = nil, homepage: String? = nil,
+                url: String? = nil, into: String? = nil) {
         self.ask = ask; self.directory = directory; self.moment = moment; self.action = action; self.host = host
         self.owner = owner; self.name = name; self.description = description; self.isPublic = isPublic
         self.visibility = visibility; self.to = to; self.branch = branch; self.base = base; self.force = force
         self.tag = tag; self.title = title; self.body = body; self.notes = notes; self.files = files
         self.number = number; self.workflow = workflow; self.run = run; self.commit = commit; self.path = path
         self.watch = watch; self.what = what; self.limit = limit; self.topics = topics; self.homepage = homepage
+        self.url = url; self.into = into
     }
 
     /// How many items a list answers: 20 when left out, never more than 100.
@@ -88,6 +94,8 @@ public struct GitRequest: Sendable, Equatable {
             case .limit: read.limit = limit
             case .topics: read.topics = topics
             case .homepage: read.homepage = homepage
+            case .url: read.url = url
+            case .into: read.into = into
             }
         }
         return read

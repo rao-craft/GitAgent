@@ -3,9 +3,11 @@ import Foundation
 /// Runs the real tools: the one found on the PATH of the environment it was given, with that environment (so the CLI's
 /// own login is the login), told not to ask, and ended when it does not answer in time.
 ///
-/// PIN: A TOKEN GOES ONLY TO THE STANDARD INPUT OF THE COMMAND THAT NEEDS IT. The environment goes to the child as it
-/// came; nothing in it is looked at but `PATH`. A token the host holds reaches a CLI as a command's `input` (its
-/// stdin), never an argument, which any process of the person's can read, and never a file.
+/// PIN: A TOKEN GOES ONLY TO THE STANDARD INPUT OF THE COMMAND THAT NEEDS IT, or, for `history`'s reads with one the
+/// host holds, to the environment of the one `gh` or `git` child that reads with it (`GH_TOKEN`): never an argument,
+/// a file, or this runner's own environment. The environment goes to the child as it came, with a command's own
+/// variables (`Command.environment`) laid over it last; nothing in it is looked at but `PATH`. An argument is readable
+/// by any process of any user, so a token is never one.
 /// PIN: NOTHING ASKS. `GH_PROMPT_DISABLED`, `NO_PROMPT` and `GIT_TERMINAL_PROMPT=0` make a CLI that would ask fail
 /// instead, and standard input is closed (or holds the one token given), so a call never waits on a person who is not
 /// there.
@@ -36,7 +38,7 @@ public struct ProcessRunner: CommandRunning {
             return CommandResult(status: 127, ending: .missing)
         }
         let running = RunningProcess()
-        let environment = child
+        let environment = command.environment?.over(child) ?? child
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
@@ -50,8 +52,10 @@ public struct ProcessRunner: CommandRunning {
 
     public func start(_ command: Command, log: String) async -> Detached {
         guard let path = ToolFinder.find(command.tool, path: environment["PATH"]) else { return .missing }
-        return Self.spawn(path: path, command: command, log: log, environment: child)
+        return Self.spawn(path: path, command: command, log: log, environment: command.environment?.over(child) ?? child)
     }
+
+    public func locate(_ tool: String) -> String? { ToolFinder.find(tool, path: environment["PATH"]) }
 
     public func alive(_ pid: Int32) -> Bool { pid > 0 && kill(pid, 0) == 0 }
 

@@ -56,7 +56,7 @@ final class GitAgentTests: XCTestCase {
     func testTheSchemaIsWhatAModelIsShown() {
         let git = AnyAgentPackage(GitAgent.self)
         XCTAssertEqual(git.schema, .object([
-            .init(name: "action", schema: .choice(["status", "owners", "list", "show", "runs", "secrets", "create", "push", "tag", "release", "pr",
+            .init(name: "action", schema: .choice(["status", "owners", "list", "show", "runs", "secrets", "history", "create", "push", "tag", "release", "pr",
                                                    "workflow", "settings", "mirror", "setup", "login", "visibility", "rename", "delete"]), required: false),
             .init(name: "host", schema: .choice(["github", "gitlab"]), required: false),
             .init(name: "owner", schema: .string, required: false),
@@ -83,12 +83,14 @@ final class GitAgentTests: XCTestCase {
             .init(name: "limit", schema: .integer, required: false),
             .init(name: "topics", schema: .array(.string), required: false),
             .init(name: "homepage", schema: .string, required: false),
+            .init(name: "url", schema: .string, required: false),
+            .init(name: "into", schema: .string, required: false),
             .init(name: "directory", schema: .string, required: false),
         ]), "one tool: an action and its fields, every one optional")
         XCTAssertTrue(git.takesDirectory, "the host fills the folder it works in")
         XCTAssertEqual(Set(git.fields.keys), Set(["action", "host", "owner", "name", "description", "public", "visibility", "to", "branch", "base", "force", "tag",
                                                   "title", "body", "notes", "files", "number", "workflow", "run", "commit", "path", "watch", "what", "limit",
-                                                  "topics", "homepage"]), "a note beside every field the model sees, and none for the host's")
+                                                  "topics", "homepage", "url", "into"]), "a note beside every field the model sees, and none for the host's")
         XCTAssertFalse(git.fields.keys.contains { $0.lowercased().contains("token") }, "there is no field for a token")
     }
 
@@ -96,7 +98,7 @@ final class GitAgentTests: XCTestCase {
         let git = AnyAgentPackage(GitAgent.self)
         XCTAssertEqual(git.phases, [.sourcing, .strategizing, .craft, .test])
         XCTAssertEqual(git.requires, [.internet])
-        XCTAssertEqual(git.keeps, "the routes it has used (which owner each project's repository went under) and a sign-in it started while the person finishes it, on this Mac only")
+        XCTAssertEqual(git.keeps, "the routes it has used (which owner each project's repository went under), a sign-in it started while the person finishes it, and the pull requests `history` read when the call named no folder of its own, on this Mac only")
         XCTAssertEqual(git.makes.map(\.kind), ["repository", "push", "tag", "release", "asset", "pr", "run", "settings", "mirror", "cli", "login"])
         XCTAssertTrue(git.makes.allSatisfy { $0.into.isEmpty }, "nothing it makes lands in the host's folder")
         XCTAssertEqual(Set(GitMoment.allCases.map(\.rawValue)), Set(AgentPhase.allCases.map(\.rawValue)), "the core's moments are Granite's phases, by name")
@@ -128,7 +130,11 @@ final class GitAgentTests: XCTestCase {
                       "call `setup`, or `brew install gh` in a terminal", "call `login`, or `gh auth login` in a terminal",
                       "the Mac is locked", "never switch credentials or change the remote's address",
                       "A token never passes through you: never ask the person to paste one into the conversation and never put one in a call",
-                      "Do not run `gh`, `glab`, `git push` or `gh auth login` by hand"] {
+                      "Do not run `gh`, `glab`, `git push` or `gh auth login` by hand",
+                      "`history` (a pull request's GitHub records and pushed commits, into a folder of the caller's own)",
+                      "in any state (open, closed, merged, its branch or fork deleted, force-pushed), from any repository on github.com",
+                      "`refs/pull/N/head`", "gh's login, the GH_TOKEN the host holds, or anonymously for a public repository",
+                      "answered with the sign-in `login` gives", "then call the same `history` again", "hands it to `login` and `history`"] {
             XCTAssertTrue(guide.lowercased().contains(words.lowercased()), "the guide says \(words)")
         }
         XCTAssertFalse(guide.contains("\n"), "one paragraph, as a host's prompt carries it")

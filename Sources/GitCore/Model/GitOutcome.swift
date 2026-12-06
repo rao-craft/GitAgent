@@ -33,6 +33,8 @@ public struct GitOutcome: Sendable, Equatable {
     public var cli: CLIFacts?
     /// Where the CLI stands with its login, as `login` and `status` read it.
     public var signin: SigninFacts?
+    /// A pull request's GitHub records and pushed commits, as `history` read them into a folder of the caller's.
+    public var history: HistoryFacts?
     public var did: [Did] = []
     public var expected: [Wanted] = []
     public var notes: [String] = []
@@ -72,6 +74,7 @@ public struct GitOutcome: Sendable, Equatable {
             case .commit: return commit != nil
             case .cli: return cli != nil
             case .signin: return signin != nil
+            case .history: return history != nil
             case .did: return !did.isEmpty
             }
         }

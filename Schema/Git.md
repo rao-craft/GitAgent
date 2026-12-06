@@ -31,7 +31,7 @@ git's own log.
 | `body` | no | a pull request's body or a release's notes, as text |
 | `notes` | no | a file in the project that holds the pull request's body or the release's notes, instead of `body` |
 | `files` | no | files a `release` carries, relative to the project's folder |
-| `number` | no | a pull request's number: to `show` it, or for `pr` to update it |
+| `number` | no | a pull request's number: to `show` it, to read its `history`, or for `pr` to update it |
 | `workflow` | no | a workflow, by its file (`ci.yml`) or its name: for `workflow`, and to narrow `runs` |
 | `run` | no | a run's id, for `runs`: that run, its jobs, and the end of its log when it failed |
 | `commit` | no | a commit: for `runs`, its runs and checks; for `show`, the commit itself |
@@ -41,13 +41,15 @@ git's own log.
 | `limit` | no | how many items a list answers: 20 when left out, at most 100 |
 | `topics` | no | for `settings`: the repository's topics, all of them; ones it has and the list lacks are removed |
 | `homepage` | no | the repository's homepage address, for `create` and `settings` (GitHub only) |
+| `url` | no | for `history`: a pull request's link on github.com, with any tail or `#…` it carries, or `owner/name#7` |
+| `into` | no | for `history`: an absolute folder outside the project's, where the pull request's commits and GitHub's records are written; left out, git's own folder |
 
 `directory` is filled by Craft with the project folder. The person's request and the host's model are offered
 beside the call, never in it.
 
 ## What it keeps
 
-The routes it has used (which owner each project's repository went under) and a sign-in it started while the person finishes it, on this Mac only (`keeps`): in the folder Craft keeps for it,
+The routes it has used (which owner each project's repository went under), a sign-in it started while the person finishes it, and the pull requests `history` read when the call named no folder of its own, on this Mac only (`keeps`): in the folder Craft keeps for it,
 `~/.rao/apps/craft/agent-support/GitAgent/`, handed over as `host.support` and kept across calls, updates, rebuilds
 and removal.
 
@@ -93,6 +95,12 @@ With an `AgentRefusal`: a kind and reasons, each with its fix. `input` and `call
 
 Each change made to make this agent more precise, dated, with the regime run that measured it and what it
 made of what it was asked before and after (`TESTING.md`). Newest first.
+
+### 2026-12-06 · `history`: a pull request's whole record from GitHub, in any state, read into a folder of the caller's
+
+A new look, available in every phase. `history` reads a pull request named by its link (`url`: any form of `https://github.com/<owner>/<name>/pull/<number>`, its tail and fragment kept, or `owner/name#7`), whose repository need not be the folder's, or by `number` of the folder's GitHub remote, in any state: open, a draft, closed without merge, merged by any method, its head branch or fork deleted, force-pushed. It fetches `refs/pull/N/head` (never GitHub's trial merge, `refs/pull/N/merge`), the base branch, and every other commit the record names by its sha into a bare repository under `into` (`<into>/<owner>/<name>.git`), and writes GitHub's records beside it as canonical JSON, every page (REST: the pull request, its commits, files, reviews, review comments and issue comments, each commit's checks; GraphQL: the body's revisions, the timeline, the review threads, every edited comment's revisions), replaced whole by each read. It answers a manifest (`history`, `git-history/1`): the pull request, the store and its refs, each record's file with its count, its pages and whether it is whole, what GitHub's git no longer serves (said by sha, and read from REST where GitHub still has it), how it merged (merge, squash, rebase, read from the store), and GitHub's rate limits. It reads with gh's own login first, then a GH_TOKEN the host holds (in the environment of the one `gh` or `git` child that reads with it, never an argument or a file), then with no login for a public repository (through `curl`, without the GraphQL records, which it says). A repository no reader can see is answered with the sign-in `login` gives, never refused: gh's own sign-in page while gh is signed out, or GH_TOKEN asked for by name when gh's login or a held token cannot see it, so the person signs in and the same call reads it. `into` must be absolute and outside the project's folder (read through symlinks); left out, the agent's own folder. No credential is stored in `into`, gh's login and git's config are left as they are, and nothing changes on GitHub. The answer gains `history`; the input gains `url` and `into`.
+
+Measured: not yet in Craft. Against recorded GitHub answers with made-up people and a fixture origin built with real git (every reader of the probe and every sign-in case, every page of every record, the records swapped whole and kept on a refusal part way, the fetches by ref and by sha, a force-pushed head GitHub no longer serves, a closed pull request whose branch is gone, a squash merge, SAML, the rate limit, a page and a fetch that never answer, no token in any line, answer or file), the four merge kinds on real commits, the link table both parsers share, and through the door with the stand-in `gh` signing in and then reading as that login (`TESTING.md`).
 
 ### 2026-12-06 · each action declared from the run's own tables
 

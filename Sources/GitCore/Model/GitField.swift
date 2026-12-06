@@ -6,4 +6,5 @@ public enum GitField: String, Sendable, CaseIterable {
     case `public`
     case visibility, to, branch, base, force, tag, title, body, notes, files, number, workflow, run, commit, path, watch, what, limit
     case topics, homepage
+    case url, into
 }

@@ -79,7 +79,7 @@ final class MomentTests: XCTestCase {
     }
 
     func testTheActionsThatActAreTheOnesThatChangeSomething() {
-        XCTAssertEqual(GitAction.allCases.filter { !$0.acts }.map(\.rawValue), ["status", "owners", "list", "show", "runs", "secrets"])
+        XCTAssertEqual(GitAction.allCases.filter { !$0.acts }.map(\.rawValue), ["status", "owners", "list", "show", "runs", "secrets", "history"])
         XCTAssertEqual(GitAction.allCases.filter(\.acts).map(\.rawValue), ["create", "push", "tag", "release", "pr", "workflow", "settings", "mirror", "setup", "login", "visibility", "rename", "delete"])
         XCTAssertEqual(GitMoment.allCases.filter(\.changes), [.craft, .test])
     }

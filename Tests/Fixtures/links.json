@@ -1,0 +1,185 @@
+{
+  "about": "Every form a pull request's link takes, and the forms refused, with made-up names. GitAgent's history and prreview read links by one grammar; both suites hold their parsers to this table.",
+  "accepted": [
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": null
+    },
+    {
+      "given": "http://www.github.com/harbor/tidebook/pull/7/",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": null
+    },
+    {
+      "given": "github.com/harbor/tidebook/pull/7/files",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": "files",
+      "fragment": null
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7/files?w=1#diff-a39647c928cf92d6577e42aa4ac64e0cf160519ffda8196b1521bfe1e363703bR14",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": "files",
+      "fragment": "diff-a39647c928cf92d6577e42aa4ac64e0cf160519ffda8196b1521bfe1e363703bR14"
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7/files#diff-a39647c928cf92d6577e42aa4ac64e0cf160519ffda8196b1521bfe1e363703bL10-L12",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": "files",
+      "fragment": "diff-a39647c928cf92d6577e42aa4ac64e0cf160519ffda8196b1521bfe1e363703bL10-L12"
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7/commits",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": "commits",
+      "fragment": null
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7/commits/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": "commits/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "fragment": null
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7/files/b2b2b2b..b6b6b6b",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": "files/b2b2b2b..b6b6b6b",
+      "fragment": null
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7/checks",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": "checks",
+      "fragment": null
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7#discussion_r101",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": "discussion_r101"
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7#issuecomment-202",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": "issuecomment-202"
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/7#pullrequestreview-303",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": "pullrequestreview-303"
+    },
+    {
+      "given": "<https://github.com/harbor/tidebook/pull/7>",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": null
+    },
+    {
+      "given": "HTTPS://GitHub.com/Harbor/Tidebook/pull/7",
+      "owner": "Harbor",
+      "name": "Tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": null
+    },
+    {
+      "given": "harbor/tidebook.git#7",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": null
+    },
+    {
+      "given": "harbor/tidebook#7",
+      "owner": "harbor",
+      "name": "tidebook",
+      "number": 7,
+      "tail": null,
+      "fragment": null
+    }
+  ],
+  "refused": [
+    {
+      "given": "https://gitlab.com/harbor/tidebook/-/merge_requests/7",
+      "kind": "call",
+      "why": "another host: GitHub only for now"
+    },
+    {
+      "given": "https://github.example.com/harbor/tidebook/pull/7",
+      "kind": "call",
+      "why": "another host: GitHub only for now (GitHub Enterprise included)"
+    },
+    {
+      "given": "https://api.github.com/repos/harbor/tidebook/pulls/7",
+      "kind": "call",
+      "why": "GitHub's API, not the pull request's page"
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/issues/7",
+      "kind": "input",
+      "why": "not a pull request link"
+    },
+    {
+      "given": "https://github.com/harbor/tidebook/pull/0",
+      "kind": "input",
+      "why": "no such number"
+    },
+    {
+      "given": "https://github.com/harbor/../pull/7",
+      "kind": "input",
+      "why": "`..` is no name"
+    },
+    {
+      "given": "harbor#7",
+      "kind": "input",
+      "why": "not a link: a bare number is `number`"
+    },
+    {
+      "given": "#7",
+      "kind": "input",
+      "why": "not a link: a bare number is `number`"
+    },
+    {
+      "given": "7",
+      "kind": "input",
+      "why": "not a link: a bare number is `number`"
+    },
+    {
+      "given": "ftp://github.com/harbor/tidebook/pull/7",
+      "kind": "input",
+      "why": "not http or https"
+    }
+  ]
+}

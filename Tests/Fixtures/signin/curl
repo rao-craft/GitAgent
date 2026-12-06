@@ -1,0 +1,16 @@
+#!/bin/sh
+# A stand-in `curl` for the sign-in tests, so a `history` read with no login reaches nothing: the last argument is the
+# address, and the answer is printed as `curl --include` prints it, from `anonymous/<route>.http` in the folder
+# GIT_SIGNIN_API names (every character of the route outside [A-Za-z0-9._-] made `_`), or GitHub's 404. It exits 0
+# for any status, as curl does. Every command line it was given is written to `curl-argv` in GIT_SIGNIN_STATE.
+state="${GIT_SIGNIN_STATE:?GIT_SIGNIN_STATE names the state folder}"
+printf '%s\n' "$*" >> "$state/curl-argv"
+for word in "$@"; do address="$word"; done
+route="${address#https://api.github.com/}"
+key=$(printf '%s' "$route" | tr -c 'A-Za-z0-9._-' '_')
+if [ -n "$GIT_SIGNIN_API" ] && [ -f "$GIT_SIGNIN_API/anonymous/$key.http" ]; then
+  cat "$GIT_SIGNIN_API/anonymous/$key.http"
+  exit 0
+fi
+printf 'HTTP/2.0 404 Not Found\r\nContent-Type: application/json\r\n\r\n{"message":"Not Found","status":"404"}'
+exit 0

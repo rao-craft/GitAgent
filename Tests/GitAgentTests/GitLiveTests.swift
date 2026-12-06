@@ -9,8 +9,36 @@ import XCTest
 ///
 /// What it does, all of it: makes a PRIVATE repository named `craft-parity-<stamp>` under the person `gh` is signed
 /// in as, pushes one commit to it, and reads both back. It deletes nothing: it prints the repository's name and the
-/// command that deletes it, which is the person's to run.
+/// command that deletes it, which is the person's to run. With `GIT_LIVE_PULL` naming a public merged pull request's
+/// link, `history` reads it twice into temporary folders, with no login and as `gh`, and changes nothing anywhere.
 final class GitLiveTests: XCTestCase {
+    func testAPublicMergedPullRequestsHistoryIsReadWithNoLoginAndAsGh() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(environment["GIT_LIVE"] == "1", "set GIT_LIVE=1 to read a pull request on GitHub")
+        let link = try XCTUnwrap(environment["GIT_LIVE_PULL"].flatMap { $0.isEmpty ? nil : $0 },
+                                 "set GIT_LIVE_PULL to a public merged pull request's link")
+        let into = FileManager.default.temporaryDirectory.appendingPathComponent("git-live-history-\(Self.stamp())", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: into) }
+        // No login: a PATH without gh, and no token.
+        var bare = environment
+        bare["PATH"] = "/usr/bin:/bin"
+        let anonymous = try await GitRun(runner: ProcessRunner(environment: bare), limits: GitLimits(call: 60, fetch: 600))
+            .run(GitRequest(action: .history, url: link, into: into.appendingPathComponent("anonymous").path))
+        let read = try XCTUnwrap(anonymous.history)
+        XCTAssertEqual(read.access.as, .anonymous)
+        XCTAssertEqual(read.pull?.state, .merged)
+        XCTAssertNotEqual(read.pull?.merged?.kind, nil)
+        XCTAssertEqual(read.unread?.map(\.record), [.header, .timeline, .threads, .edits])
+        print("GIT_LIVE history with no login: \(anonymous.notes)")
+        // As gh's own login.
+        let signedIn = try await GitRun(runner: ProcessRunner(), limits: GitLimits(call: 60, fetch: 600))
+            .run(GitRequest(action: .history, url: link, into: into.appendingPathComponent("gh").path))
+        XCTAssertEqual(signedIn.history?.access.as, .gh)
+        XCTAssertEqual(signedIn.history?.unread?.filter { $0.why == .anonymous }, [])
+        XCTAssertEqual(signedIn.history?.pull?.merged?.kind, read.pull?.merged?.kind, "read from the same commits")
+        print("GIT_LIVE history as gh: \(signedIn.notes)")
+    }
+
     func testAPrivateRepositoryIsCreatedPushedAndReadBack() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["GIT_LIVE"] == "1", "set GIT_LIVE=1 to create a private repository on GitHub")
         let runner = ProcessRunner()

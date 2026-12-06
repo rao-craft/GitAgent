@@ -79,6 +79,19 @@ final class GitBuildTests: XCTestCase {
         XCTAssertEqual(Routes(support: support)?.all().map { "\($0.owner)/\($0.name)" }, ["mara/tidegauge"], "the route is kept in the folder the host gave it")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: project.path), [], "and nothing is written in the project")
 
+        // `history` looks: a private pull request gh's login cannot see, answered over the wire in a phase where nothing
+        // changes, with the token asked for by name and nothing written in the project.
+        environment[RecordedRunner.variable] = GitAgentTests.fixtures.appendingPathComponent("history-private.json").path
+        let review = try JSONSerialization.data(withJSONObject: ["action": "history", "url": "https://github.com/harbor/tidebook/pull/7"])
+        let asked = try await AgentProcess(executable: executable, environment: environment)
+            .perform(word: "git", input: review, host: AgentHost(directory: project.path, ask: "review harbor/tidebook#7", phase: .sourcing, support: support))
+        let history = try JSONDecoder().decode(GitResult.self, from: asked)
+        XCTAssertEqual(history.history?.access.reason, .privateOrMissing)
+        XCTAssertEqual(history.history?.into, support + "/history", "left out, the agent's own folder")
+        XCTAssertEqual(history.interactions, [.secret(GitAgent.secret(.github), title: "A GitHub token for gh")])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: project.path), [])
+        environment[RecordedRunner.variable] = GitAgentTests.fixtures.appendingPathComponent("create.json").path
+
         // A refusal keeps its kind across the wire.
         do {
             _ = try await AgentProcess(executable: executable, environment: environment)

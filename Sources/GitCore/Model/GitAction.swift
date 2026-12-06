@@ -1,14 +1,18 @@
 import Foundation
 
-/// What a call asks for. The first six look and change nothing; the rest act, two of them on this Mac (`setup`
+/// What a call asks for. The first seven look and change nothing; the rest act, two of them on this Mac (`setup`
 /// installs the host's CLI, `login` signs it in), and three of those (and a forced push) only on the person's own words.
+///
+/// PIN: `history` LOOKS, AND `pr` ACTS (2026-12-06). `history` reads a pull request's whole record from GitHub, in any
+/// state, into a folder outside the project's that the caller names; `pr` opens or updates one. They share no name and
+/// no field but `number`.
 ///
 /// PIN: THE RUN READS THESE TABLES (2026-12-06). `GitRun` hands each action only the fields `reads` lists
 /// (`GitRequest.reading`), so the list is what the run reads and no copy of it. The agent declares `reads`,
 /// `requires`, `gives`, `mayGive` and `makes` to its host from here, and every outcome of the core's suite is held to
 /// them (`HeldRun`), as the host holds every answer.
 public enum GitAction: String, Codable, Sendable, CaseIterable {
-    case status, owners, list, show, runs, secrets
+    case status, owners, list, show, runs, secrets, history
     case create, push, tag, release, pr, workflow, settings, mirror
     case setup, login
     case visibility, rename, delete
@@ -16,7 +20,7 @@ public enum GitAction: String, Codable, Sendable, CaseIterable {
     /// Whether the action changes something on a host or in the folder's git.
     public var acts: Bool {
         switch self {
-        case .status, .owners, .list, .show, .runs, .secrets: return false
+        case .status, .owners, .list, .show, .runs, .secrets, .history: return false
         default: return true
         }
     }
@@ -32,6 +36,9 @@ public enum GitAction: String, Codable, Sendable, CaseIterable {
         case .show: return repository + [.branch, .tag, .number, .commit, .path]
         case .runs: return repository + [.branch, .workflow, .run, .commit, .watch, .limit]
         case .secrets, .delete: return repository
+        // A pull request by its link, or by `number` of the repository `owner` and `name` (or the folder's remote) name;
+        // the folder outside the project's its records are written into.
+        case .history: return repository + [.number, .url, .into]
         case .create: return repository + [.description, .public, .visibility, .homepage]
         case .push: return [.branch, .force]
         case .tag: return [.tag, .title]
@@ -62,6 +69,7 @@ public enum GitAction: String, Codable, Sendable, CaseIterable {
         case .owners: return [.owners]
         case .show, .runs, .workflow: return [.host, .repository]
         case .secrets: return [.host, .repository, .secrets]
+        case .history: return [.host, .repository, .history]
         case .create, .settings, .visibility: return [.host, .repository, .remote, .did]
         case .push, .mirror, .rename, .delete: return [.host, .repository, .did]
         case .tag: return [.host, .repository, .convention, .did]
@@ -86,6 +94,8 @@ public enum GitAction: String, Codable, Sendable, CaseIterable {
         case .show: return [.remote, .checks, .pull, .release, .file, .commit]
         // One run or a list of them, a commit's checks, and a failed run's log.
         case .runs: return [.checks, .runs, .run, .log]
+        // A sign-in started or said again, or a token asked for, when no reader could see the pull request.
+        case .history: return [.signin]
         // A tag that was not out yet, made first.
         case .release: return [.convention]
         // A run that had not shown up yet; a failed run's log.
@@ -100,7 +110,7 @@ public enum GitAction: String, Codable, Sendable, CaseIterable {
     /// that only looks.
     public var makes: [String] {
         switch self {
-        case .status, .owners, .list, .show, .runs, .secrets: return []
+        case .status, .owners, .list, .show, .runs, .secrets, .history: return []
         // A create pushes the branch, and a pull request from the branch the folder is on pushes it first.
         case .create: return ["repository", "push"]
         case .push: return ["push"]
