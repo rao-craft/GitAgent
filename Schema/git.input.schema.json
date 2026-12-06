@@ -4,7 +4,7 @@
   "description" : "Every field a call to git may give; `directory` is Craft's, never the model's.",
   "properties" : {
     "action" : {
-      "description" : "what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`. Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back",
+      "description" : "what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`; on this Mac, `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back",
       "enum" : [
         "status",
         "owners",
@@ -20,6 +20,8 @@
         "workflow",
         "settings",
         "mirror",
+        "setup",
+        "login",
         "visibility",
         "rename",
         "delete"
@@ -62,7 +64,7 @@
       "type" : "string"
     },
     "host" : {
-      "description" : "`github` or `gitlab`; left out, the folder's remote says, and a folder with none goes to GitHub",
+      "description" : "`github` or `gitlab`, and for `setup` and `login` which CLI; left out, the folder's remote says, and a folder with none goes to GitHub",
       "enum" : [
         "github",
         "gitlab"

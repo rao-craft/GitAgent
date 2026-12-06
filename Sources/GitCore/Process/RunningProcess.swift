@@ -25,7 +25,9 @@ final class RunningProcess: @unchecked Sendable {
         let out = Pipe(), err = Pipe()
         process.standardOutput = out
         process.standardError = err
-        process.standardInput = FileHandle.nullDevice
+        // Standard input is closed, or holds the one thing the command was given (a token), written once and closed.
+        let input = command.input.map { _ in Pipe() }
+        if let input { process.standardInput = input } else { process.standardInput = FileHandle.nullDevice }
         let ended = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in ended.signal() }
 
@@ -42,6 +44,7 @@ final class RunningProcess: @unchecked Sendable {
         } catch {
             return CommandResult(status: 126, err: "\(command.tool) could not be started: \(error.localizedDescription)")
         }
+        if let input, let given = command.input { Self.give(given.data, to: input.fileHandleForWriting) }
 
         // Both pipes are read as the child writes, so a child that prints more than a pipe holds never waits on us.
         let printed = Gathered(), complained = Gathered()
@@ -67,6 +70,25 @@ final class RunningProcess: @unchecked Sendable {
         _ = reading.wait(timeout: .now() + (timedOut ? 1 : 10))
         return CommandResult(status: timedOut ? 124 : process.terminationStatus, out: printed.text, err: complained.text,
                              ending: timedOut ? .timedOut : .exited)
+    }
+}
+
+extension RunningProcess {
+    /// Writes `data` to a child's standard input and closes it. A child that ended before reading it is no fault of
+    /// this process: the write says so instead of raising `SIGPIPE`.
+    static func give(_ data: Data, to handle: FileHandle) {
+        let descriptor = handle.fileDescriptor
+        _ = fcntl(descriptor, F_SETNOSIGPIPE, 1)
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            guard let base = raw.baseAddress else { return }
+            var offset = 0
+            while offset < raw.count {
+                let wrote = write(descriptor, base + offset, raw.count - offset)
+                if wrote <= 0 { break }
+                offset += wrote
+            }
+        }
+        try? handle.close()
     }
 }
 

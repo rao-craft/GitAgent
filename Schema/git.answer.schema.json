@@ -21,7 +21,9 @@
               "pr",
               "run",
               "settings",
-              "mirror"
+              "mirror",
+              "cli",
+              "login"
             ],
             "type" : "string"
           },
@@ -50,7 +52,9 @@
               "pr",
               "run",
               "settings",
-              "mirror"
+              "mirror",
+              "cli",
+              "login"
             ],
             "type" : "string"
           },

@@ -23,14 +23,15 @@ $git why did the last run fail?
 ```
 
 The model writes `{"action": "create"}` or `{"action": "runs"}`, or nothing at all (`{}`) and lets the phase choose.
-The folder, the person's ask and the phase ride the host's offer, never the call.
+The folder, the person's ask, the phase and the tokens the host holds for it ride the host's offer, never the call.
 
 ## Where it is available, what it needs, what it keeps
 
 ```swift
 public static let phases: [AgentPhase] = [.sourcing, .strategizing, .craft, .test]
 public static let requires: [AgentRequirement] = [.internet]
-public static let keeps: String? = "the routes it has used: which owner each project's repository went under, on this Mac only"
+public static let keeps: String? = "the routes it has used (which owner each project's repository went under) and a sign-in it started while the person finishes it, on this Mac only"
+public static let secrets: [AgentSecret] = GitHost.allCases.map(secret)   // GH_TOKEN, GITLAB_TOKEN
 public static let lanes: Int? = 1
 ```
 
@@ -46,14 +47,22 @@ public static let lanes: Int? = 1
 | none (a script, the runner) | | `status` |
 
 - **In sourcing and strategizing it changes nothing.** It lists those phases, which is a promise. An action that
-  changes something (`create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`, `visibility`,
-  `rename`, `delete`) is refused there as `call`, before anything runs, and the refusal names the plan step it belongs
-  in. Called with no phase, it does as asked.
+  changes something (`create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`, `setup`, `login`,
+  `visibility`, `rename`, `delete`) is refused there as `call`, before anything runs, and the refusal names the plan
+  step it belongs in. Called with no phase, it does as asked.
 - **The internet.** A host that reads `requires` leaves it out of a turn while the machine is offline.
 - **One call at a time** (`lanes`): two calls in one folder would race for its git.
-- **What it keeps.** One file, `routes.json`, in the folder the host gives it (`context.host.support`):
-  `{"routes": [{"folder", "host", "owner", "name", "at"}]}`. A route is kept after a create or a push that was read
-  back, and forgotten when its repository is deleted or renamed. With no folder from the host, nothing is kept.
+- **What it keeps.** In the folder the host gives it (`context.host.support`): `routes.json`,
+  `{"routes": [{"folder", "host", "owner", "name", "at"}]}`, a route kept after a create or a push that was read back
+  and forgotten when its repository is deleted or renamed; and while a sign-in waits on the person,
+  `signin/github.json` (`{"host", "pid", "url", "code", "started"}`) beside `signin/github.log`, what the CLI's
+  sign-in prints, both forgotten once the login is read back. With no folder from the host, nothing is kept: a sign-in
+  still runs, its log in a temporary folder, and a later call does not find it.
+- **The tokens it may be handed** (`secrets`): `GH_TOKEN` (a classic personal access token with `repo`, `read:org`,
+  `gist` and `workflow`, made at `https://github.com/settings/tokens/new?scopes=repo,read:org,gist,workflow&description=gh`)
+  and `GITLAB_TOKEN` (`api` and `write_repository`, made at
+  `https://gitlab.com/-/user_settings/personal_access_tokens?name=glab&scopes=api,write_repository`). The host hands
+  a call the ones it holds (`context.host.secret(_:)`); `login` alone reads them.
 
 ## What a call takes
 
@@ -62,7 +71,7 @@ One tool. Every field is optional.
 | Field | For | What it is |
 |---|---|---|
 | `action` | | what is asked; left out, the phase chooses |
-| `host` | any | `github` or `gitlab`; left out, the folder's remote says, and a folder with none goes to GitHub |
+| `host` | any | `github` or `gitlab`, and for `setup` and `login` which CLI; left out, the folder's remote says, and a folder with none goes to GitHub |
 | `owner`, `name` | any | the repository, when it is not the folder's; `name` may be `owner/name`. For `create`: the owner to go under, a name other than the folder's |
 | `description`, `homepage`, `topics` | `create`, `settings` | the repository's own words. `topics` is the whole list |
 | `public` | `create`, `mirror` | `true` makes the new repository public; left out, private |
@@ -80,7 +89,9 @@ One tool. Every field is optional.
 | `path` | `show` | a file or folder of the repository, read from the host |
 | `what`, `limit` | `list` | `repositories`, `pulls`, `releases`, `tags`, `workflows`; how many (20, at most 100) |
 
-There is no field for a token, a password or a key, and there never will be: the CLI's own login is the login.
+There is no field for a token, a password or a key, and there never will be: the CLI's own login is the login. A
+token reaches the agent only beside the call, from the host, by a name it declares (`secrets`), and goes only to the
+CLI's standard input.
 
 ## The actions
 
@@ -132,6 +143,57 @@ Each acting call answers `did` (what was done, with `checked`, the read that sho
   the same owner name when the login there has it. The mirror is a remote named after its host (`gitlab`, `github`);
   `origin` is left as it is. Pushed with `--all` and `--tags`, never `--mirror` or a force, and each branch head is
   read back.
+
+### On this Mac
+
+Both act: refused in sourcing and strategizing, as every action that changes something is.
+
+- **`setup`**: the host's CLI (`host`, else the folder's remote's, else GitHub). `gh --version` (or `glab --version`)
+  is read first: a CLI that answers is `unchanged` and nothing is installed. Otherwise `brew install gh` (the line
+  the `device` refusal names), then `--version` again; installed is said only when that answers (`cli`: the tool and
+  the first line of its version). Homebrew missing is `device`, naming `https://brew.sh` and where the CLI can be had
+  without it; an install that fails is `device` with Homebrew's words, or `reach` when the network failed.
+- **`login`**: the CLI's own status is read first (`gh auth status --active --hostname github.com`,
+  `glab auth status --hostname gitlab.com`); a login is `unchanged`, nothing started. Then:
+  - **A token the host holds** (`GH_TOKEN`, `GITLAB_TOKEN`): `gh auth login --hostname github.com --with-token` or
+    `glab auth login --hostname gitlab.com --stdin`, the token on standard input and nowhere else, then the status
+    read back (`created`). A sign-in page still waiting is stopped first: the person chose the token. A token the
+    host refused is answered with the token asked for again (below), not a refusal.
+  - **GitHub, no token**: `gh auth login --web --hostname github.com --git-protocol https`, started detached in the
+    agent's own folder (`signin/`), its output written to `signin/github.log`. With no terminal `gh` prints the code
+    and the page instead of opening a browser ("First copy your one-time code: …", "Open this URL to continue in your
+    web browser: …") and waits up to 15 minutes. The call reads both (within 20 seconds; a sign-in that prints no
+    page is stopped and refused as `reach`) and answers at once: `signin` with `state: waiting`, `url` and `code`, a
+    `signin` interaction, the login in `expected`, and a `signin` problem. A second `login` while it waits says the
+    same page again and starts nothing; once it has ended, `login` or `status` reads the status back (`created`) and
+    forgets it. One that ended without a login (its code ran out) is said, and the next `login` starts another. A
+    record past the code's 15 minutes is never signalled: that process id may be someone else's by then.
+  - **GitLab, no token**: `glab` has no sign-in page it can run without a terminal, so the answer asks for
+    `GITLAB_TOKEN` by name: `signin` with `state: asked`, a `secret` interaction (the name, what it is for, where to
+    make one), and a `signin` problem. Nothing is started.
+
+`status` reads a kept sign-in back before the folder: one still waiting is said again with its page and code (and a
+host that answers nothing without the login is a `reach` problem then, not a refusal); one that ended is read against
+the CLI's status and forgotten.
+
+A sign-in, as the answer carries it:
+
+```json
+{
+  "action": "login", "host": "github",
+  "signin": {"host": "github", "state": "waiting", "url": "https://github.com/login/device", "code": "WDJB-MJHT",
+             "started": "2026-12-06T04:20:00Z"},
+  "interactions": [{"kind": "signin", "url": "https://github.com/login/device", "code": "WDJB-MJHT", "title": "Sign gh in to GitHub"}],
+  "expected": [{"kind": "login", "name": "github.com"}], "made": [],
+  "problems": [{"kind": "signin", "text": "`gh` is not signed in until the person finishes at https://github.com/login/device: call `login` again once they have."}],
+  "notes": ["Open https://github.com/login/device and enter WDJB-MJHT to sign `gh` in to GitHub: it waits for the person for 15 minutes from 2026-12-06T04:20:00Z. Then `login` or `status` reads it back."],
+  "paths": [], "format": "granite-answer/1", "agent": {"word": "git"}
+}
+```
+
+On GitLab with no token, `interactions` is
+`[{"kind": "secret", "name": "GITLAB_TOKEN", "why": "Signs `glab` in to GitLab: …", "url": "https://gitlab.com/-/user_settings/personal_access_tokens?name=glab&scopes=api,write_repository", "title": "A GitLab token for glab"}]`:
+a name, never a value.
 
 ### Only on the person's own words
 
@@ -196,13 +258,13 @@ A `GitResult` in `granite-answer/1`, with no file (`paths: []`). A `create`, whi
              "url": "https://github.com/mara/tidegauge", "empty": true, "archived": false, "fork": false},
   "notes": ["Created mara/tidegauge on GitHub, private, and pushed main: mara is the only owner this GitHub login has.",
             "Pushed main to mara/tidegauge: the remote's head is aaaaaaa, the local head."],
-  "problems": [], "paths": [],
+  "problems": [], "paths": [], "interactions": [],
   "format": "granite-answer/1", "agent": {"word": "git"}
 }
 ```
 
 - **`did`** is what happened: each thing with its `kind` (`repository`, `push`, `tag`, `release`, `asset`, `pr`, `run`,
-  `settings`, `mirror`), its `name`, its `state` (`created`, `updated`, `unchanged`, `deleted`) and `checked`. It is
+  `settings`, `mirror`, `cli`, `login`), its `name`, its `state` (`created`, `updated`, `unchanged`, `deleted`) and `checked`. It is
   left out of an answer that only looked.
 - **`made` and `expected`** are the standard's. Each `did` is in `made` by kind and name, with no `path`. The
   standard's states are about files on this Mac (`written` and `rewritten` each name a file among `paths`), and
@@ -217,10 +279,14 @@ A `GitResult` in `granite-answer/1`, with no file (`paths: []`). A `create`, whi
   `asset` (a release's file not there or not whole), `run` (a started run that did not show up), `release-script`
   (beside a tag made in a repository that has one), `settings` (GitLab keeps no homepage), `workflow`, `name` (in a
   route: the name is taken), `route` (the route could not be kept), `remote` (the folder's `origin` could not be
-  rewritten after a rename).
+  rewritten after a rename), `signin` (a login that waits on the person: a page to finish, or a token to enter).
+- **`interactions`**: what the call asks a client to do, `[]` when nothing: `signin` (open `url`, enter `code`) while
+  a sign-in waits, `secret` (let the person enter the token `name` into the host) while one is asked for. A client
+  that shows neither loses nothing: `notes` and `signin` say the same.
 - **The facts**, each under its own key and only when the call read it: `folder`, `remote`, `checks`, `route`,
   `owners`, `repositories`, `pulls`, `pull`, `releases`, `release`, `tags`, `convention`, `workflows`, `runs`, `run`,
-  `log`, `secrets`, `file`, `commit`.
+  `log`, `secrets`, `file`, `commit`, `cli` (`setup`: the tool and its version), `signin` (`login`, `status`: the
+  host, `state` (`signedIn`, `waiting`, `ended`, `asked`), `user`, `url`, `code`, `secret`, `started`; never a token).
 - **`notes`**: one sentence each, what was done or found first.
 
 ## How it refuses
@@ -230,8 +296,10 @@ falls back to another way.
 
 | Kind | When | The fix it names |
 |---|---|---|
-| `device` | `gh` or `glab` is not on the PATH; git is not | `brew install gh`, `brew install glab`, then sign in; `xcode-select --install` |
-| `reach` | The CLI has no login | `gh auth login`, `glab auth login`, in a terminal: the person's to run |
+| `device` | `gh` or `glab` is not on the PATH; git is not | call `setup`, or `brew install gh`, `brew install glab` in a terminal, then sign in (call `login`, or `gh auth login`); `xcode-select --install` |
+| `device` | `setup` with no Homebrew; an install that fails or does not read back on the PATH | `https://brew.sh`, or the CLI's own page; Homebrew's words; its `bin` folder on the PATH |
+| `reach` | The CLI has no login | call `login` (GitHub: a sign-in page, or a GH_TOKEN the host holds; GitLab: a GITLAB_TOKEN the host holds), or `gh auth login`, `glab auth login` in a terminal |
+| `reach` | A sign-in that printed no page in 20 seconds (stopped), or ended before the person could finish | try again, or `gh auth login` in a terminal |
 | `reach` | A call did not answer in its time and was ended; the host is out of reach; the host's side failed | try again when it answers |
 | `reach` | A push refused at the ssh key | the Mac is locked: unlock it and call again. Never switch credentials or change the remote's address |
 | `reach` | git has no login the host takes (https) | `gh auth setup-git`, `glab auth setup-git` |
@@ -245,10 +313,18 @@ falls back to another way.
 Every process goes through one door, `CommandRunning`. `ProcessRunner` finds the tool by name on the PATH of the
 environment it was started with (no path is built in), passes that environment on as it came, adds
 `GH_PROMPT_DISABLED=1`, `GH_NO_UPDATE_NOTIFIER=1`, `GH_PAGER=cat`, `NO_PROMPT=1`, `GIT_TERMINAL_PROMPT=0`,
-`GIT_PAGER=cat`, `PAGER=cat`, `NO_COLOR=1`, closes standard input, and ends a child that does not answer in its time.
+`GIT_PAGER=cat`, `PAGER=cat`, `NO_COLOR=1`, closes standard input (or writes the one thing a command is given, a
+token, and closes it: `Command.input`, which no command line, print or dump shows), and ends a child that does not
+answer in its time.
+
+A sign-in that waits on the person is started detached (`start`): `posix_spawn` in a session of its own, standard
+input `/dev/null`, standard output and error its log, and no other descriptor of the runner handed down, so the
+runner's pipe to its host closes when the call answers. A thread waits for its end; `alive` and `stop` look at and
+end it by its id.
 
 Time limits (`GitLimits`): 60 seconds for a call, 300 for a push or an upload, 600 for watching runs with 5 between
-looks, 20 for a started run or a pushed commit's run to show up.
+looks, 20 for a started run or a pushed commit's run to show up, 600 for an install, 20 for a sign-in to print its
+page.
 
 The folder's own git: `rev-parse`, `symbolic-ref`, `log -1`, `config --get remote.<name>.url` (the address as the
 folder writes it), `status --porcelain`, `ls-remote <remote> <ref>` (a tag with its `^{}` beside it), `for-each-ref`,
@@ -274,6 +350,10 @@ fetches, pulls, commits, checks out or resets.
 | Delete | `repo delete <o/n> --yes` | `repo delete <o/n> --yes` |
 | A commit, a file | `api repos/<o/n>/commits/<ref>`, `api repos/<o/n>/contents/<path>?ref=` | `api …/repository/commits/<ref>`, `…/repository/files/<path>?ref=`, `…/repository/tree?…` |
 | How a remote is written | `config get git_protocol -h github.com` | `config get git_protocol` |
+| Install (`setup`) | `brew install gh`, read back by `gh --version` | `brew install glab`, read back by `glab --version` |
+| The login (`login`, `status`) | `auth status --active --hostname github.com` | `auth status --hostname gitlab.com` |
+| Sign in with a page | `auth login --web --hostname github.com --git-protocol https`, detached | none without a terminal: the token is asked for |
+| Sign in with a token | `auth login --hostname github.com --with-token`, the token on stdin | `auth login --hostname gitlab.com --stdin`, the token on stdin |
 
 Watching is the agent's own: it reads `run list` or `run view` again until nothing is going or its time is up. It
 does not use `gh run watch`, whose time it cannot bound, or `glab ci view`, which needs a terminal.
@@ -285,7 +365,8 @@ does not use `gh run watch`, whose time it cannot bound, or `glab ci view`, whic
 ```swift
 import GitCore
 
-let git = GitRun(runner: ProcessRunner(), routes: Routes(support: "/path/to/a/folder/of/its/own"))
+let git = GitRun(runner: ProcessRunner(), routes: Routes(support: "/path/to/a/folder/of/its/own"),
+                 signins: Signins(support: "/path/to/a/folder/of/its/own"), token: { name in nil })
 let outcome = try await git.run(GitRequest(ask: "put this on GitHub", directory: "/path/to/project", moment: .craft, action: .create))
 ```
 
@@ -299,7 +380,8 @@ let recorded = RecordedRunner()
     .on("gh repo view tidewater/tidegauge --json", out: "{…}")
 ```
 
-The agent reads recorded answers from a file when `GIT_RECORDED` names one (a JSON list of
+`RecordedRunner.onStart` records what a detached start prints into its log, and `end` ends it, so a sign-in is
+tested with no CLI. The agent reads recorded answers from a file when `GIT_RECORDED` names one (a JSON list of
 `{"command", "directory", "status", "out", "err", "ending"}`), which is how its own tests and a Mac with no CLI call
 it.
 

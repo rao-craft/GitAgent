@@ -10,6 +10,8 @@
 //        read showed it. A change whose read-back disagrees is refused, never reported.
 //  PIN:  ONLY ON THE PERSON'S OWN WORDS. Changing who can see a repository, renaming it, deleting it and a forced
 //        push are held to what the person asked (`PersonWords`), which the host hands over and no model writes.
+//  PIN:  A TOKEN IS THE HOST'S, HANDED TO ONE COMMAND. `token` reads one the host holds for the agent, by name, and
+//        `login` gives it to the CLI's own token login on its standard input. No request, outcome or note holds it.
 
 import Foundation
 
@@ -17,13 +19,17 @@ public struct GitRun: Sendable {
     public var runner: any CommandRunning
     /// The routes kept between calls; nil when the host offers no folder, and then none is kept.
     public var routes: Routes?
+    /// The sign-ins started and not yet read back; nil when the host offers no folder, and then none is kept.
+    public var signins: Signins?
     public var limits: GitLimits
     /// A line of progress for the host to show.
     public var note: @Sendable (String) -> Void
+    /// A token the host holds for the agent, by name (`GH_TOKEN`); nil when it holds none.
+    public var token: @Sendable (String) -> String?
 
-    public init(runner: any CommandRunning, routes: Routes? = nil, limits: GitLimits = .standard,
-                note: @escaping @Sendable (String) -> Void = { _ in }) {
-        self.runner = runner; self.routes = routes; self.limits = limits; self.note = note
+    public init(runner: any CommandRunning, routes: Routes? = nil, signins: Signins? = nil, limits: GitLimits = .standard,
+                note: @escaping @Sendable (String) -> Void = { _ in }, token: @escaping @Sendable (String) -> String? = { _ in nil }) {
+        self.runner = runner; self.routes = routes; self.signins = signins; self.limits = limits; self.note = note; self.token = token
     }
 
     public func run(_ request: GitRequest) async throws -> GitOutcome {
@@ -53,6 +59,8 @@ public struct GitRun: Sendable {
         case .workflow: return try await workflow(request)
         case .settings: return try await settings(request)
         case .mirror: return try await mirror(request)
+        case .setup: return try await setup(request)
+        case .login: return try await login(request)
         case .visibility: return try await visibility(request)
         case .rename: return try await rename(request)
         case .delete: return try await delete(request)
@@ -70,6 +78,8 @@ public struct GitRun: Sendable {
         case .workflow: return "\"start the workflow\""
         case .settings: return "\"set the repository's description and topics\""
         case .mirror: return "\"mirror the repository\""
+        case .setup: return "\"install the host's CLI\""
+        case .login: return "\"sign the host's CLI in\""
         case .visibility: return "\"change who can see the repository\""
         case .rename: return "\"rename the repository\""
         case .delete: return "\"delete the repository\""

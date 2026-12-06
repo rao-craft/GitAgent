@@ -2,9 +2,9 @@
 
 Put a project on GitHub or GitLab from Craft, and keep it there. `git` knows where a project's folder stands against
 its remote, works out where a new repository should go, and does the work itself (create, push, tag, release, pull
-request, workflow, settings, mirror) through the CLI you already signed in: `gh` for GitHub, `glab` for GitLab.
-Nothing is said to be done until it has been read back from the host. The model can call it on its own in any phase
-of a turn.
+request, workflow, settings, mirror) through the host's own CLI: `gh` for GitHub, `glab` for GitLab. It can install
+that CLI and sign it in too. Nothing is said to be done until it has been read back from the host. The model can call
+it on its own in any phase of a turn.
 
 ## What you can ask
 
@@ -17,6 +17,7 @@ Open a pull request for this branch.
 Why did the last run fail?
 $git make the tidegauge repository public
 $git mirror this to GitLab
+$git sign in to GitHub
 ```
 
 You do not have to name it. `git` lists all four phases of a turn (sourcing, strategizing, craft, test), so Craft's
@@ -52,19 +53,25 @@ model may call it whenever a request is about the project's repository.
   run answered with the step that failed and the end of its log.
 - **Pull requests, never merged.** One is opened from the branch (which is pushed first) or the open one is updated.
   Merging is yours.
+- **Set up and signed in from the chat.** `setup` installs `gh` or `glab` with Homebrew and reads its version back.
+  `login` signs it in: on GitHub it starts `gh`'s own sign-in and answers at once with the page to open and the
+  one-time code to enter there; once you have, the next call reads the login back. With a token you gave Craft for it
+  (`GH_TOKEN`, `GITLAB_TOKEN`) it signs the CLI in with that; on GitLab without one, it asks Craft to ask you for it,
+  by name, with the page where you make one.
 - **No files in your project.** Nothing is written in the project. The routes it keeps (which owner each project
-  went under) live in the agent's own folder on this Mac.
+  went under) and a sign-in it is waiting on live in the agent's own folder on this Mac.
 
 ## How it works
 
-- **The CLI you signed in.** `git` finds `gh` and `glab` on the PATH and runs them as they are. It never reads, prints,
-  takes or passes a token, and has no field for one. Signing in is yours: `gh auth login`, `glab auth login`.
+- **The CLI's own login.** `git` finds `gh` and `glab` on the PATH and runs them as they are signed in. It has no
+  field for a token. A token you give Craft for it reaches only the CLI's standard input during `login`: never an
+  argument, an answer, a note or a file, and never the model. Do not paste one into the chat; Craft keeps it.
 - **Nothing waits on a prompt.** Every call is told not to ask and has a time limit. A CLI that does not answer is
   ended, and the call is refused as the host out of reach.
-- **Failures are said, with the fix.** A CLI that is not installed (`brew install gh`, `brew install glab`); no login;
-  a host out of reach; a name that is taken; an owner to choose. A push refused at the ssh key says the Mac is locked:
-  unlock it and ask again. The remote's address and the credentials are never changed to get around it. Nothing is
-  retried to hide a failure.
+- **Failures are said, with the fix.** A CLI that is not installed (call `setup`, or `brew install gh`,
+  `brew install glab`); no login (call `login`, or `gh auth login`, `glab auth login`); a host out of reach; a name
+  that is taken; an owner to choose. A push refused at the ssh key says the Mac is locked: unlock it and ask again.
+  The remote's address and the credentials are never changed to get around it. Nothing is retried to hide a failure.
 - **The branch the folder is on.** A push sends that branch. No branch is made and no pull request is opened that you
   did not ask for.
 - **While a plan is written, nothing changes.** In sourcing and strategizing `git` only reads. An action that would
@@ -89,9 +96,10 @@ project's repository, or say `$git`.
 ## Requirements
 
 - A Mac on macOS 26 or later.
-- `git`, and the CLI of the host you use, signed in: `gh` (`brew install gh`, then `gh auth login`) for GitHub, `glab`
-  (`brew install glab`, then `glab auth login`) for GitLab. Deleting a repository on GitHub needs the `delete_repo`
-  scope, which you grant yourself: `gh auth refresh -h github.com -s delete_repo`.
+- `git`, and the CLI of the host you use, signed in: `gh` for GitHub, `glab` for GitLab. `setup` installs either with
+  Homebrew (`brew install gh`, `brew install glab`) and `login` signs it in; `gh auth login` and `glab auth login` in a
+  terminal do the same. Deleting a repository on GitHub needs the `delete_repo` scope, which you grant yourself:
+  `gh auth refresh -h github.com -s delete_repo`.
 - A network connection.
 - Calling it without `$git` in a question or while a plan is written needs a Craft whose engine reads an agent's
   phases. An older Craft runs it once a build is at work, or when you name it.

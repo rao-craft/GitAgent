@@ -10,26 +10,44 @@ struct HostCLI: Sendable {
 
     /// Runs the CLI. A result that comes back is one the host gave: its exit may still say no, and the caller reads it.
     func call(_ arguments: [String], in directory: String? = nil, seconds: Double? = nil) async throws -> CommandResult {
-        let command = Command(host.tool, arguments, in: directory, seconds: seconds ?? limits.call)
-        let result = await runner.run(command)
-        switch result.ending {
-        case .missing:
-            throw GitError.device("`\(host.tool)` is not on the PATH, and \(host.title) is reached only through it. Install it (`\(host.install)`), sign in (`\(host.login)`), and call again.")
-        case .timedOut:
-            throw GitError.reach("`\(Self.shown(command))` did not answer in \(Int(command.seconds)) seconds and was ended: \(host.title) is out of reach, or the CLI is waiting on something. Try again when it answers.")
-        case .exited:
-            break
-        }
+        let result = try await ask(arguments, in: directory, seconds: seconds)
         if result.status != 0 {
             let said = result.said.lowercased()
             if Self.signedOut.contains(where: said.contains) {
-                throw GitError.reach("`\(host.tool)` has no login \(host.title) takes. Run `\(host.login)` in a terminal, then call again.")
+                throw GitError.reach("`\(host.tool)` has no login \(host.title) takes. Call `login` to sign it in (\(host.loginWay)), or run `\(host.login)` in a terminal; then call again.")
             }
             if Self.unreachable.contains(where: said.contains) {
                 throw GitError.reach("\(host.title) is out of reach: \(result.tail(1)). Try again when the network answers.")
             }
         }
         return result
+    }
+
+    /// Runs the CLI and answers whatever it said, a login it lacks included: for the commands that read or make the
+    /// login itself. Only a CLI that is not there, or that did not answer in time, is a refusal. `input` is what the
+    /// command reads on its standard input (a token), never an argument.
+    func ask(_ arguments: [String], in directory: String? = nil, seconds: Double? = nil, input: CommandInput? = nil) async throws -> CommandResult {
+        let command = Command(host.tool, arguments, in: directory, seconds: seconds ?? limits.call, input: input)
+        let result = await runner.run(command)
+        switch result.ending {
+        case .missing:
+            throw missing
+        case .timedOut:
+            throw GitError.reach("`\(Self.shown(command))` did not answer in \(Int(command.seconds)) seconds and was ended: \(host.title) is out of reach, or the CLI is waiting on something. Try again when it answers.")
+        case .exited:
+            return result
+        }
+    }
+
+    /// The refusal for a CLI that is not on the PATH: what installs it, and what signs it in.
+    var missing: GitError {
+        .device("`\(host.tool)` is not on the PATH, and \(host.title) is reached only through it. Call `setup` to install it, or run `\(host.install)` in a terminal; then sign it in (call `login`, or run `\(host.login)`), and call again.")
+    }
+
+    /// Whether what a CLI said is the network failing, not the host answering.
+    static func outOfReach(_ result: CommandResult) -> Bool {
+        let said = result.said.lowercased()
+        return unreachable.contains(where: said.contains)
     }
 
     /// A command for a sentence: its first words, never a body or a note it carried.

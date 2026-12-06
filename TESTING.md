@@ -1,14 +1,24 @@
 # Testing GitAgent
 
 How `git` is tested: its own suite over recorded answers, a gated install of a real runner, a gated run against
-stand-in CLIs, and a gated live run that is written and has not been run. The suite never reaches a host: every `gh`,
-`glab` and `git` answer in it is recorded, with made-up names (`mara`, `tidewater`, `quill-press`, `tidegauge`).
+stand-in CLIs, and a gated live run. The suite never reaches a host: every `gh`, `glab` and `git` answer in it is
+recorded, with made-up names (`mara`, `tidewater`, `quill-press`, `tidegauge`), and its sign-in tests run a stand-in
+`gh` of its own (`Tests/Fixtures/signin/gh`). No test signs a real CLI in, reads a real token or runs `brew`: every
+token in it is made up.
+
+Granite is pinned by revision, in `Package.swift` and `Package.resolved`: `e815472` (`secrets`, the `signin` and
+`secret` interactions, `AgentHost.secret(_:)`).
 
 **GitLab has had no live run.** `glab` is not installed on the Mac this was written on. Every `glab` command the agent
 uses is one `glab`'s documentation gives, and every answer it parses is in the shape GitLab's API documentation
 gives. It is tested against recorded answers and against a stand-in `glab` written from the same documentation, which
 proves the agent and the stand-in agree with each other and with the documentation as read, not that GitLab agrees.
 The first run against GitLab is a test: expect to correct flags and formats.
+
+**No real sign-in has run.** `login` has never signed a real `gh` or `glab` in: a test that did would touch a real
+account. What `gh auth login --web` prints with no terminal (the one-time code line, then "Open this URL to continue
+in your web browser: …") is written from `gh`'s own source, its flags from the help recorded from `gh` 2.103.3, and
+`gh auth status` from the stand-in's recording of it. The first real `login` is a test of those lines.
 
 ## The suite
 
@@ -65,18 +75,42 @@ What it pins:
 - **Workflow, settings, mirror**: a started run found as the one that was not there before; a run that does not show
   up as a problem; topics added and removed; settings that already read as asked; a mirror to the other host with
   `--all` and `--tags`, never `--mirror`, its heads read back.
-- **Refusals**: a missing CLI (`brew install gh`, `brew install glab`); no login; a host out of reach; a call that
-  does not answer; every call carrying a time limit; git missing; a push failure read for what it is, case by case.
+- **Refusals**: a missing CLI (call `setup`, or `brew install gh`, `brew install glab`); no login (call `login`, or
+  `gh auth login`, `glab auth login`); a host out of reach; a call that does not answer; every call carrying a time
+  limit; git missing; a push failure read for what it is, case by case.
+- **Setup**: an installed CLI read back by its version and nothing installed; an install with Homebrew read back,
+  given an install's time; the folder's remote choosing `glab`, the call's `host` first; no Homebrew naming where
+  each CLI can be had; an install that fails, one that does not read back on the PATH, one the network stopped.
+- **Login**: a login read back and nothing started, the token never read; GitHub's sign-in started detached in the
+  agent's own folder and answered at once with its page and code, the login still owed; a second `login` saying the
+  same page and starting nothing; a later `login` reading the login back once the person finished, and forgetting the
+  sign-in; `status` saying a waiting sign-in again (a host that needs the login a problem, not a refusal), reading one
+  that ended back, and saying one that ended without a login; a token the host holds given on standard input alone
+  (never an argument, a print, a dump or the outcome), a waiting page stopped for it; a refused token asked for again
+  by name; GitLab signing in with its token on standard input, and asking for it by name with none; a sign-in that
+  prints no page stopped and refused; one that ends at once said in its own words; one past its code's 15 minutes
+  never signalled, and another started; a missing CLI saying call `setup`; no folder from the host, nothing kept;
+  the page, code and user read from what the CLIs print.
+- **Setup and login act**: both refused in sourcing and strategizing before anything runs, naming their plan step.
 - **GitLab**: status, create with the remote added, a failed pipeline with its job's log, the states in one
   vocabulary, a merge request, a release, variable names asked for by name so no value leaves the server, visibility,
   a person's projects and a group's, a pipeline started, topics, a file and a folder.
 - **The process door**: a tool found on the PATH it was given and nowhere else; output gathered; a missing tool; a
   tool that does not answer ended; every child told not to ask, its environment passed as it came; standard input
-  closed; recorded answers in order, longest key first.
-- **The agent**: its record; the schema a model sees (26 fields, `action` a choice of 17, no field for a token);
-  where it is available, what it requires, what it keeps and makes; the guide's sentences, one paragraph; a call
-  through the roster for each phase; an acting call's `did`, `made`, `expected` and kept route; a delete as `removed`
-  and not owed; refusals crossing as their kind.
+  closed, or holding the one thing given (read by the child, absent from the command's line, print and dump; a child
+  that reads none of it harms nothing); a detached start that writes its log, runs where it was told, is handed no
+  descriptor of ours (one held open without close-on-exec is checked), runs on after the start answered, and is
+  stopped and waited for; recorded answers in order, longest key first.
+- **The agent**: its record; the schema a model sees (26 fields, `action` a choice of 19, no field for a token);
+  where it is available, what it requires, what it keeps and makes (`cli` and `login` among its kinds); the tokens it
+  may be handed (`GH_TOKEN`, `GITLAB_TOKEN`, each with why and an https page); the guide's sentences, one paragraph; a
+  call through the roster for each phase; an acting call's `did`, `made`, `expected` and kept route; a delete as
+  `removed` and not owed; refusals crossing as their kind.
+- **Login through the roster** (`GitSigninTests`, the stand-in `gh` and the real `ProcessRunner`): a `signin`
+  interaction with the page and code that Granite's check passes, answered while the sign-in waits, which runs on
+  after the call; the login read back by a later call once the person finished; a token the host holds reaching only
+  the CLI's standard input (not its arguments, not the answer); GitLab's token asked for by name, the interaction
+  carrying no key but a secret's own.
 
 ## The stand-ins
 
@@ -86,6 +120,12 @@ push and a run starts because a commit arrived. They live with Craft's parity wo
 `GIT_STAND` names their folder. The `gh` stand-in's help is the real `gh`'s (222 pages recorded from `gh` 2.103.3) and
 its output formats were read from `gh` against public repositories. The `glab` stand-in is written from `glab`'s
 documentation alone. The stand-ins have 23 checks of their own.
+
+The sign-in stand-in is this repository's own: `Tests/Fixtures/signin/gh`, a shell script over a state folder the
+test names (`GIT_SIGNIN_STATE`). It answers `--version`, `auth status`, `auth login --with-token` (reading the token on
+standard input) and `auth login --web`, which prints a one-time code and a page as `gh` does with no terminal, then
+waits until the test says the person entered it (at most 30 seconds) and signs in. It writes every command line it
+was given, so a test reads that no token was an argument.
 
 What the stand run pins: the stand-ins are the tools found on the PATH; a new project beside two repositories of one
 organization is routed to that organization, refused in strategizing, then created private, pushed and read back,
@@ -106,9 +146,22 @@ commands in 33 shapes are not reproduced.
 
 ### The suite
 
+*2026-12-06 · recorded answers and the sign-in stand-in*: `swift test` passed: 231 tests, 7 of them gated and skipped
+(GitCoreTests 209, GitAgentTests 22).
+
 *2026-12-05 · recorded answers*: `swift test` passed: 198 tests, 7 of them gated and skipped.
 
 ### Gated suites
+
+*2026-12-06*: `GIT_BUILD=1` passed (330 s at background priority, the release build cold, while a GPU benchmark ran):
+everything below from 2026-12-05, and then `login` over the wire against the sign-in stand-in. A `GH_TOKEN` handed in
+the host's offer crossed on the runner's standard input and reached the stand-in's, in no argument and in nothing
+that crossed back. With no token, the sign-in page and code were answered while the stand-in still waited, and the
+stand-in ran on after the runner had ended. Once the person was said to have entered the code, a third call read the
+login back as `created`.
+
+*2026-12-06*: `GIT_STAND` passed: 5 tests, 101 s at background priority. The flows are unchanged: no sign-in is kept
+there, so `status` reads none back.
 
 *2026-12-05*: `GIT_BUILD=1` passed (20 s with the build's products already cached): a release build of the runner,
 `--describe` answering `git` with its four phases, `internet` and one lane; a call handed `strategizing` answering
@@ -124,4 +177,4 @@ deletes it. It deleted nothing. Seen on GitHub itself in that run: `owners`, `cr
 Everything else is known from `gh`'s help, its formats read from public repositories, and the stand-in built from
 them. GitLab has never been run against GitLab.
 
-Setup: macOS 27, Swift 6.4.2, `gh` 2.103.3, no `glab`.
+Setup: macOS 27, Swift 6.4.2, `gh` 2.103.3, no `glab`. Granite `e815472` from 2026-12-06 on.

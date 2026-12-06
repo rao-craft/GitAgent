@@ -3,8 +3,8 @@ import GitCore
 import GraniteAgents
 
 /// What a call answers: the facts it read, each under its own key and only when it was read; `did`, what it did and
-/// how each was read back; and the answer standard's `made`, `expected` and `problems`. No file: nothing is written
-/// in the project.
+/// how each was read back; and the answer standard's `made`, `expected`, `problems` and `interactions`. No file:
+/// nothing is written in the project.
 public struct GitResult: AgentAnswer, Equatable {
     /// No file is written where the host works: what the agent does is on a host, and what it keeps is its own.
     public var paths: [String] = []
@@ -32,6 +32,13 @@ public struct GitResult: AgentAnswer, Equatable {
     public var secrets: [String]?
     public var file: FileFacts?
     public var commit: CommitFacts?
+    /// The host's CLI as `setup` read it back.
+    public var cli: CLIFacts?
+    /// Where the CLI stands with its login, as `login` and `status` read it. Never a token.
+    public var signin: SigninFacts?
+    /// What the call asks a client to do: open a sign-in page and enter its code (`signin`), or let the person enter
+    /// a token by name (`secret`). Empty when it asks nothing.
+    public var interactions: [AgentInteraction]
     /// What an acting call did, each with the read that showed it. Nil on a call that only looked.
     public var did: [Did]?
     /// One sentence each: what was done or found first, then what to know.
@@ -63,6 +70,9 @@ public struct GitResult: AgentAnswer, Equatable {
         secrets = outcome.secrets
         file = outcome.file
         commit = outcome.commit
+        cli = outcome.cli
+        signin = outcome.signin
+        interactions = outcome.signin.map(Self.interactions) ?? []
         did = outcome.did.isEmpty ? nil : outcome.did
         notes = outcome.notes
         made = outcome.did.map(Self.made)
@@ -73,11 +83,26 @@ public struct GitResult: AgentAnswer, Equatable {
         problems = outcome.problems.map { AgentProblem(kind: $0.kind, text: $0.text) }
     }
 
+    /// What a sign-in asks a client to do: the page and code while it waits, the token by name while it is asked for.
+    static func interactions(_ signin: SigninFacts) -> [AgentInteraction] {
+        let host = signin.host
+        switch signin.state {
+        case .waiting:
+            guard let url = signin.url else { return [] }
+            return [.signin(url: url, code: signin.code, title: "Sign \(host.tool) in to \(host.title)")]
+        case .asked:
+            return [.secret(GitAgent.secret(host), title: "A \(host.title) token for \(host.tool)")]
+        case .signedIn, .ended:
+            return []
+        }
+    }
+
     /// One thing done on a host, as the answer standard's `made` can say it today.
     ///
     /// PIN: THE STANDARD'S STATES ARE ABOUT FILES. `written` and `rewritten` each name a file among `paths`, and what
-    /// this agent makes is on a host, with no file on this Mac. So a thing created or updated is said in the one state
-    /// that needs no file, `unchanged` (true of this Mac: nothing here changed), a thing deleted as `removed`, and
+    /// this agent makes is on a host, or on this Mac outside the project (a CLI, its login), with no file among `paths`.
+    /// So a thing created or updated is said in the one state that needs no file, `unchanged` (true of the host's
+    /// folder: no file in it changed), a thing deleted as `removed`, and
     /// what really happened is `did`'s to say (`created`, `updated`, `unchanged`, `deleted`, with how it was read
     /// back). This is the one place that mapping lives: when the standard has a state for a thing made outside the
     /// machine, it changes here.

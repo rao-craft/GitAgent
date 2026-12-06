@@ -1,6 +1,6 @@
 # craft-agent/1 · git
 
-The repository this project lives in on GitHub or GitLab, in any phase: where the folder stands, the route a plan needs, and the work itself (create, push, tag, release, pull request, workflow, settings, mirror) through the host's own CLI, each thing read back before it is said to be done.
+The repository this project lives in on GitHub or GitLab, in any phase: where the folder stands, the route a plan needs, and the work itself (create, push, tag, release, pull request, workflow, settings, mirror) through the host's own CLI, each thing read back before it is said to be done; it installs that CLI and signs it in too.
 
 git's copy of Craft's agent standard (`craft-agent/1`, Craft's `Schema/Agent.md`), written by
 `craft agents schema git` from its record. Everything above **Changes** is written again each time; Changes is
@@ -15,8 +15,8 @@ git's own log.
 
 | Field | Required | What it is |
 | --- | --- | --- |
-| `action` | no | what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`. Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back |
-| `host` | no | `github` or `gitlab`; left out, the folder's remote says, and a folder with none goes to GitHub |
+| `action` | no | what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`; on this Mac, `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back |
+| `host` | no | `github` or `gitlab`, and for `setup` and `login` which CLI; left out, the folder's remote says, and a folder with none goes to GitHub |
 | `owner` | no | the person or organization the repository is under; give it when the answer asked which, or to look at a repository that is not the folder's |
 | `name` | no | the repository's name, or `owner/name`; for `create`, a name other than the folder's own |
 | `description` | no | the repository's one-line description, for `create` and `settings` |
@@ -47,7 +47,7 @@ beside the call, never in it.
 
 ## What it keeps
 
-The routes it has used: which owner each project's repository went under, on this Mac only (`keeps`): in the folder Craft keeps for it,
+The routes it has used (which owner each project's repository went under) and a sign-in it started while the person finishes it, on this Mac only (`keeps`): in the folder Craft keeps for it,
 `~/.rao/apps/craft/agent-support/GitAgent/`, handed over as `host.support` and kept across calls, updates, rebuilds
 and removal.
 
@@ -74,6 +74,8 @@ and tells a call to it why.
 | `run` | a workflow run (GitLab: a pipeline) started by hand |  |  |
 | `settings` | a repository's description, homepage, topics, and on the person's word its visibility |  |  |
 | `mirror` | the repository's branches and tags copied to the other host |  |  |
+| `cli` | the host's CLI (`gh`, `glab`) installed on this Mac with Homebrew, read back by its version |  | installed another way than the line a refusal names |
+| `login` | the host's CLI signed in: through its own sign-in page the person finishes, or a token the host holds; read back by the CLI's own status |  | a token in an argument, an answer, a note or a file |
 
 ## What it answers
 
@@ -91,6 +93,12 @@ With an `AgentRefusal`: a kind and reasons, each with its fix. `input` and `call
 
 Each change made to make this agent more precise, dated, with the regime run that measured it and what it
 made of what it was asked before and after (`TESTING.md`). Newest first.
+
+### 2026-12-06 · `setup` and `login`: it installs its CLI and signs it in
+
+Two actions on this Mac, both acting, so refused as `call` in sourcing and strategizing with the plan step they belong in. `setup` installs the host's CLI with the line the `device` refusal names (`brew install gh`, `brew install glab`) and reads it back by `--version` (`cli`); an installed CLI is `unchanged` and nothing is installed. `login` reads the CLI's own status first (`gh auth status --active --hostname github.com`, `glab auth status --hostname gitlab.com`); a login is `unchanged`. On GitHub with no token, it starts `gh auth login --web --hostname github.com --git-protocol https` detached in its own folder, reads the page and the one-time code it prints, and answers at once with a `signin` interaction; the login stays in `expected` with a `signin` problem until a later `login` or `status` reads it back (`created`). With a token the host holds (`GH_TOKEN`, `GITLAB_TOKEN`, declared in `secrets`), it runs the CLI's token login (`gh auth login --with-token`, `glab auth login --stdin`) with the token on its standard input alone; on GitLab with none, or a token the host refused, it answers a `secret` interaction naming the token, what it is for and where to make one. The `device` and `reach` refusals now say "call `setup`" and "call `login`" beside the terminal line. The answer gains `signin` (where the login stands), `cli` and `interactions`; `made` and `expected` gain the kinds `cli` and `login`.
+
+Measured: not yet in Craft. Against recorded answers and a stand-in `gh` that prints a code and a page and waits (`TESTING.md`), and over the wire through the installed runner: the page answered while the sign-in still waits, the login read back after it ends, a token reaching the CLI's standard input and no argument or answer.
 
 ### 2026-12-05 · the first version: one tool for a project's repository, in every phase
 

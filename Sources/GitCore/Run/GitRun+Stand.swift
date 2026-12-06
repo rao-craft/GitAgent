@@ -7,8 +7,17 @@ extension GitRun {
 
     func status(_ request: GitRequest) async throws -> GitOutcome {
         var outcome = GitOutcome(action: "status")
+        try await readBack(&outcome)
         let local = try await open(request)
-        guard let ref = try await stand(&outcome, local) else { return outcome }
+        let found: RepoRef?
+        do {
+            found = try await stand(&outcome, local)
+        } catch let error as GitError where error.kind == .reach && outcome.signin?.state == .waiting {
+            // While a sign-in waits on the person, a host that answers nothing without a login is why, not a refusal.
+            outcome.problem("reach", error.description)
+            return outcome
+        }
+        guard let ref = found else { return outcome }
         // The checks of the commit the host has: the head when it was pushed, else the remote's own head.
         if let commit = outcome.folder?.inStep == true ? outcome.folder?.head : outcome.folder?.remoteHead {
             let checks = try await client(ref.host).checks(ref, commit: commit)

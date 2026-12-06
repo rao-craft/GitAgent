@@ -5,7 +5,8 @@ import Foundation
 ///
 /// A recording's key matches a command that is the key or begins with it and a space; the longest key wins. A key
 /// with several answers gives them in order and repeats the last. A command with no recording answers exit 127 and
-/// says so, which no test passes by accident.
+/// says so, which no test passes by accident. A detached start (`onStart`) writes what it prints into its log at once
+/// and runs until a test ends it (`end`) or the agent stops it.
 public final class RecordedRunner: CommandRunning, @unchecked Sendable {
     /// One recording as a file holds it (`GIT_RECORDED`).
     public struct Recording: Codable, Sendable {
@@ -26,9 +27,20 @@ public final class RecordedRunner: CommandRunning, @unchecked Sendable {
         var answers: [CommandResult]
     }
 
+    /// What a detached start prints, the id it runs as, and whether it has already ended by the time it is read.
+    private struct Start {
+        var key: String
+        var out: String
+        var pid: Int32
+        var ends: Bool
+    }
+
     private let lock = NSLock()
     private var rules: [Rule] = []
+    private var starts: [Start] = []
     private var asked: [Command] = []
+    private var living: Set<Int32> = []
+    private var ended: [Int32] = []
 
     public init() {}
 
@@ -69,7 +81,71 @@ public final class RecordedRunner: CommandRunning, @unchecked Sendable {
         return on(line, in: directory, status: status, out: out, err: err)
     }
 
+    /// Adds what a detached start of a command line prints into its log, and the id it runs as; with `ends`, a start
+    /// that has already ended when it is first looked at (a CLI that failed at once).
+    @discardableResult
+    public func onStart(_ line: String, out: String, pid: Int32 = 4242, ends: Bool = false) -> RecordedRunner {
+        lock.lock()
+        defer { lock.unlock() }
+        starts.removeAll { $0.key == line }
+        starts.append(Start(key: line, out: out, pid: pid, ends: ends))
+        return self
+    }
+
+    /// Marks a process as running, as one a run before this one started would be.
+    public func running(_ pid: Int32) {
+        lock.lock()
+        living.insert(pid)
+        lock.unlock()
+    }
+
+    /// Ends a detached start, as its CLI would when the person finished (or the code ran out), adding `out` to its log.
+    public func end(_ pid: Int32, log: String? = nil, out: String = "") {
+        lock.lock()
+        living.remove(pid)
+        lock.unlock()
+        if let log, !out.isEmpty, let handle = FileHandle(forWritingAtPath: log) {
+            handle.seekToEndOfFile()
+            handle.write(Data(out.utf8))
+            try? handle.close()
+        }
+    }
+
     public func run(_ command: Command) async -> CommandResult { answer(command) }
+
+    public func start(_ command: Command, log: String) async -> Detached { begin(command, log: log) }
+
+    private func begin(_ command: Command, log: String) -> Detached {
+        lock.lock()
+        defer { lock.unlock() }
+        asked.append(command)
+        let line = command.line
+        guard let found = starts.filter({ line == $0.key || line.hasPrefix($0.key + " ") }).max(by: { $0.key.count < $1.key.count }) else {
+            return .failed("no recording for: \(line)")
+        }
+        guard FileManager.default.createFile(atPath: log, contents: Data(found.out.utf8)) else { return .failed("the log \(log) could not be written") }
+        if !found.ends { living.insert(found.pid) }
+        return .running(found.pid)
+    }
+
+    public func alive(_ pid: Int32) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return living.contains(pid)
+    }
+
+    public func stop(_ pid: Int32) {
+        lock.lock()
+        defer { lock.unlock() }
+        if living.remove(pid) != nil { ended.append(pid) }
+    }
+
+    /// The detached starts the agent stopped, in order.
+    public var stopped: [Int32] {
+        lock.lock()
+        defer { lock.unlock() }
+        return ended
+    }
 
     private func answer(_ command: Command) -> CommandResult {
         lock.lock()

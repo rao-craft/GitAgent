@@ -11,8 +11,8 @@ final class RefusalTests: XCTestCase {
         var error = await refusal(try await gitRun(runner).run(GitRequest(directory: folder, action: .status)))
         XCTAssertEqual(error.kind, .device)
         XCTAssertTrue(error.description.contains("`gh` is not on the PATH"))
-        XCTAssertTrue(error.description.contains("brew install gh"))
-        XCTAssertTrue(error.description.contains("gh auth login"))
+        XCTAssertTrue(error.description.contains("Call `setup` to install it, or run `brew install gh` in a terminal"))
+        XCTAssertTrue(error.description.contains("call `login`, or run `gh auth login`"))
 
         runner = RecordedRunner().folder(origin: "git@gitlab.com:tidewater/pier.git").on("glab", status: 127, ending: .missing)
         error = await refusal(try await gitRun(runner).run(GitRequest(directory: folder, action: .status)))
@@ -25,14 +25,15 @@ final class RefusalTests: XCTestCase {
         var runner = RecordedRunner().folder().on("gh", status: 4, err: Said.signedOut)
         var error = await refusal(try await gitRun(runner).run(GitRequest(directory: folder, action: .status)))
         XCTAssertEqual(error.kind, .reach)
-        XCTAssertTrue(error.description.contains("Run `gh auth login` in a terminal"))
-        XCTAssertFalse(runner.ran("gh auth"), "signing in is the person's")
+        XCTAssertTrue(error.description.contains("Call `login` to sign it in (it opens a sign-in page for the person, or uses a GH_TOKEN the host holds), or run `gh auth login` in a terminal"))
+        XCTAssertFalse(runner.ran("gh auth"), "a call that only reads never signs in: `login` does")
 
         runner = RecordedRunner().folder(origin: "git@gitlab.com:tidewater/pier.git")
             .on("glab", status: 1, err: "ERROR: GET https://gitlab.com/api/v4/projects/tidewater%2Fpier: 401 {message: 401 Unauthorized}.\n")
         error = await refusal(try await gitRun(runner).run(GitRequest(directory: folder, action: .status)))
         XCTAssertEqual(error.kind, .reach)
         XCTAssertTrue(error.description.contains("glab auth login"))
+        XCTAssertTrue(error.description.contains("with a GITLAB_TOKEN the host holds, which it asks the person for by name"))
     }
 
     func testAHostOutOfReachIsSaid() async throws {

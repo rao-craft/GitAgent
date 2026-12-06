@@ -3,20 +3,25 @@
 //        the host's own CLI (`gh`, `glab`) and the folder's own git, and everything it does is read back before it is
 //        said to be done.
 //  IN:   Input: the action and its fields. Beside it, from the host: the folder it works in, the person's ask, the
-//        phase of its work the call was made in, and a folder of the agent's own for the routes it keeps.
+//        phase of its work the call was made in, a folder of the agent's own for the routes and the sign-ins it keeps,
+//        and the tokens the host holds for it (`GH_TOKEN`, `GITLAB_TOKEN`), by name.
 //  OUT:  GitResult: the facts read, each under its own key; `did`, what was done and the read that showed it; the
-//        answer standard's `made`, `expected` and `problems`; notes. No file.
+//        answer standard's `made`, `expected`, `problems` and `interactions` (a page to sign in at, or a token asked
+//        for by name); notes. No file.
 //  PIN:  AVAILABLE IN EVERY PHASE, AND IT READS WHICH. While a turn gathers (sourcing) and while it works (craft) a
 //        call with no action says where the folder stands; while a plan is written (strategizing) it says the route
 //        the plan needs; while the work is checked (test) it reads back what was pushed and watches its checks to
 //        their end. It lists sourcing and strategizing, so a call made there changes nothing: an action that would is
 //        refused as the call's to correct, naming the plan step it belongs in. Called with no phase, it does as asked.
 //  PIN:  THE CLI'S OWN LOGIN. The agent finds `gh` and `glab` on the PATH it was started with and runs them as they
-//        are signed in. It never reads, prints, takes or passes a token, and it has no field for one.
+//        are signed in. `login` signs one in: through the CLI's own sign-in page, or with a token the host holds for
+//        the agent, which reaches the CLI's standard input and nothing else. It has no field for a token, and no
+//        answer, note or file holds one.
 //  PIN:  ONLY ON THE PERSON'S OWN WORDS. Who can see a repository, its name, its deletion and a forced push are read
 //        from the ask the host hands over (`context.host.ask`), never from the call a model wrote.
-//  PIN:  NOTHING WRITTEN IN THE PROJECT. What it makes is on a host. What it keeps (the routes: which owner a folder's
-//        repository went under) is one file in the folder the host gives it (`keeps`), on this Mac only.
+//  PIN:  NOTHING WRITTEN IN THE PROJECT. What it makes is on a host, or on this Mac outside the project (a CLI, its
+//        login). What it keeps (the routes: which owner a folder's repository went under; a sign-in while it waits) is
+//        in the folder the host gives it (`keeps`), on this Mac only.
 
 import Foundation
 import GitCore
@@ -89,10 +94,10 @@ public struct GitAgent: GraniteAgentPackage {
     public typealias Compute = Void
 
     public static let word = "git"
-    public static let summary = "the repository this project lives in on GitHub or GitLab, in any phase: where the folder stands, the route a plan needs, and the work itself (create, push, tag, release, pull request, workflow, settings, mirror) through the host's own CLI, each thing read back before it is said to be done."
+    public static let summary = "the repository this project lives in on GitHub or GitLab, in any phase: where the folder stands, the route a plan needs, and the work itself (create, push, tag, release, pull request, workflow, settings, mirror) through the host's own CLI, each thing read back before it is said to be done; it installs that CLI and signs it in too."
     public static let fields = [
-        "action": "what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`. Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back",
-        "host": "`github` or `gitlab`; left out, the folder's remote says, and a folder with none goes to GitHub",
+        "action": "what is asked. To look: `status`, `owners`, `list`, `show`, `runs`, `secrets`. To act: `create`, `push`, `tag`, `release`, `pr`, `workflow`, `settings`, `mirror`; on this Mac, `setup` (installs `gh` or `glab`) and `login` (signs it in). Only on the person's own words: `visibility`, `rename`, `delete`. Left out, the phase chooses: where the folder stands, the route a plan needs, or what was pushed read back",
+        "host": "`github` or `gitlab`, and for `setup` and `login` which CLI; left out, the folder's remote says, and a folder with none goes to GitHub",
         "owner": "the person or organization the repository is under; give it when the answer asked which, or to look at a repository that is not the folder's",
         "name": "the repository's name, or `owner/name`; for `create`, a name other than the folder's own",
         "description": "the repository's one-line description, for `create` and `settings`",
@@ -154,12 +159,19 @@ public struct GitAgent: GraniteAgentPackage {
         things by kind, and its `state` is about files on this Mac, of which git writes none. \
         A repository with a release script of its own is released by running that script: `release` says so and \
         tags nothing. \
-        Read a refusal for its fix: a CLI that is not installed (`brew install gh`, `brew install glab`); no login \
-        (`gh auth login`, `glab auth login`, which the person runs); a push refused at the ssh key (the Mac is \
+        On this Mac: `setup` installs the host's CLI (`brew install gh`, `brew install glab`) and reads it back by \
+        its version; `login` signs it in and reads the login back. On GitHub `login` starts the CLI's own sign-in \
+        and answers at once with a page and a one-time code (`signin`): tell the person to open the page and enter \
+        the code, then call `login` or `status` again to read the login back. With a GH_TOKEN or GITLAB_TOKEN the \
+        host holds, `login` signs the CLI in with it; on GitLab without one, it names the token for the person to \
+        enter into the host. Both act, so a turn that gathers or plans puts them in the plan as steps. \
+        Read a refusal for its fix: a CLI that is not installed (call `setup`, or `brew install gh` in a terminal); \
+        no login (call `login`, or `gh auth login` in a terminal); a push refused at the ssh key (the Mac is \
         locked: the person unlocks it, and you never switch credentials or change the remote's address); a name \
         that is taken; an owner to choose. \
-        It uses the CLI's own login and never reads, prints or passes a token: never ask the person for one. Do not \
-        run `gh`, `glab` or `git push` by hand for what an action does: the action reads back what it did, and a \
+        A token never passes through you: never ask the person to paste one into the conversation and never put one \
+        in a call; the person enters it into the host, which hands it to `login`. Do not run `gh`, `glab`, \
+        `git push` or `gh auth login` by hand for what an action does: the action reads back what it did, and a \
         command typed by hand does not.
         """
     /// What it makes is on a host, never in the host's folder: each kind lands nowhere under it (`into` is empty).
@@ -178,11 +190,17 @@ public struct GitAgent: GraniteAgentPackage {
         AgentMake(kind: "run", what: "a workflow run (GitLab: a pipeline) started by hand", into: []),
         AgentMake(kind: "settings", what: "a repository's description, homepage, topics, and on the person's word its visibility", into: []),
         AgentMake(kind: "mirror", what: "the repository's branches and tags copied to the other host", into: []),
+        AgentMake(kind: "cli", what: "the host's CLI (`gh`, `glab`) installed on this Mac with Homebrew, read back by its version", into: [],
+                  never: "installed another way than the line a refusal names"),
+        AgentMake(kind: "login", what: "the host's CLI signed in: through its own sign-in page the person finishes, or a token the host holds; read back by the CLI's own status", into: [],
+                  never: "a token in an argument, an answer, a note or a file"),
     ]
     /// Every phase of a host's work. In sourcing and strategizing it only reads, as listing them promises.
     public static let phases: [AgentPhase] = [.sourcing, .strategizing, .craft, .test]
     public static let requires: [AgentRequirement] = [.internet]
-    public static let keeps: String? = "the routes it has used: which owner each project's repository went under, on this Mac only"
+    public static let keeps: String? = "the routes it has used (which owner each project's repository went under) and a sign-in it started while the person finishes it, on this Mac only"
+    /// The tokens `login` signs a CLI in with when the host holds one; asked for by name, never in a call.
+    public static let secrets: [AgentSecret] = GitHost.allCases.map(secret)
     /// One call at a time: two calls in one folder would race for its git.
     public static let lanes: Int? = 1
 
@@ -197,7 +215,9 @@ public struct GitAgent: GraniteAgentPackage {
                     // The real tools, found on the PATH this process was started with; `GIT_RECORDED` reads recorded
                     // answers instead, for tests and for a Mac with no CLI.
                     let runner: any CommandRunning = (RecordedRunner.fromEnvironment() as (any CommandRunning)?) ?? ProcessRunner()
-                    let git = GitRun(runner: runner, routes: Routes(support: context.host.support), note: context.host.note)
+                    let host = context.host
+                    let git = GitRun(runner: runner, routes: Routes(support: host.support), signins: Signins(support: host.support),
+                                     note: host.note, token: { host.secret($0) })
                     let result = try await Self.perform(input, ask: context.host.ask, phase: context.host.phase,
                                                         directory: input.directory ?? context.host.directory, git: git)
                     continuation.yield(.answered(result))
@@ -208,6 +228,11 @@ public struct GitAgent: GraniteAgentPackage {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// The token a host's CLI signs in with, as the answer standard declares it.
+    public static func secret(_ host: GitHost) -> AgentSecret {
+        AgentSecret(name: host.secret.name, why: host.secret.why, url: host.secret.url)
     }
 
     /// The whole call: the request as the core reads it, the run, the answer fitted to the standard.

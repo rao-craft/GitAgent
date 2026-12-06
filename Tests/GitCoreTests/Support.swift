@@ -54,6 +54,21 @@ enum Said {
     static let lockedKey = "git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
     static let rejected = "To github.com:tidewater/tidegauge.git\n ! [rejected]        main -> main (non-fast-forward)\nerror: failed to push some refs to 'github.com:tidewater/tidegauge.git'\nhint: Updates were rejected because the tip of your current branch is behind\n"
 
+    /// What `gh auth status --active --hostname github.com` prints for a login (recorded from `gh` 2.103.3's shape;
+    /// the token masked, as it always is without `--show-token`).
+    static func authStatus(_ user: String = "mara") -> String {
+        "github.com\n  ✓ Logged in to github.com account \(user) (keyring)\n  - Active account: true\n  - Git operations protocol: https\n  - Token: gho_************************************\n  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'\n"
+    }
+
+    static let authSignedOut = "You are not logged into any GitHub hosts. To log in, run: gh auth login\n"
+
+    /// What `gh auth login --web` prints with no terminal before it waits for the person.
+    static let webSignin = "! First copy your one-time code: WDJB-MJHT\nOpen this URL to continue in your web browser: https://github.com/login/device\n"
+
+    /// What `glab auth status --hostname gitlab.com` prints, signed in and not (on standard error, as `glab` does).
+    static let glabStatus = "gitlab.com\n  ✓ Logged in to gitlab.com as mara (keyring)\n  ✓ Git operations for gitlab.com configured to use https protocol.\n  ✓ API calls for gitlab.com are made over https protocol.\n  ✓ REST API Endpoint: https://gitlab.com/api/v4/\n  ✓ GraphQL Endpoint: https://gitlab.com/api/graphql/\n  ✓ Token found: **************************\n"
+    static let glabSignedOut = "gitlab.com\n  x gitlab.com: API call failed: GET https://gitlab.com/api/v4/user: 401 {message: 401 Unauthorized}\n  ! No token found (checked config file, keyring, and environment variables).\n\nERROR: could not authenticate to one or more of the configured GitLab instances.\n"
+
     /// A GitLab project, as `GET /projects/:id` answers.
     static func project(_ full: String, visibility: String = "private", branch: String = "main") -> String {
         "{\"id\":4001,\"description\":\"The pier's booking sheet\",\"name\":\"\(full.split(separator: "/").last ?? "")\",\"path_with_namespace\":\"\(full)\",\"default_branch\":\"\(branch)\",\"topics\":[],\"web_url\":\"https://gitlab.com/\(full)\",\"visibility\":\"\(visibility)\",\"archived\":false,\"empty_repo\":false,\"last_activity_at\":\"2026-12-01T09:00:00Z\"}\n"

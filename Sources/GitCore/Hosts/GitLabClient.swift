@@ -19,6 +19,12 @@ struct GitLabClient: HostClient {
 
     func project(_ ref: RepoRef) -> String { "projects/" + Self.encoded(ref.full) }
 
+    var loginStatus: [String] { ["auth", "status", "--hostname", host.site] }
+    /// `glab auth login` runs no sign-in page without a terminal: it takes a token (`--stdin`), so `login` asks the
+    /// person for one by name.
+    var signin: [String]? { nil }
+    var tokenLogin: [String] { ["auth", "login", "--hostname", host.site, "--stdin"] }
+
     /// GitLab's pipeline and job states, as the two words every host's runs are said in.
     static func state(_ status: String?) -> (status: String, conclusion: String?) {
         switch status ?? "" {

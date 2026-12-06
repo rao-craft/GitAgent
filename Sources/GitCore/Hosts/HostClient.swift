@@ -42,10 +42,32 @@ protocol HostClient: Sendable {
     func file(_ ref: RepoRef, path: String, at commit: String?) async throws -> FileFacts?
     /// How a new remote's address is written when the folder has none to copy: the CLI's own setting.
     func scheme() async throws -> RemoteScheme
+    /// The CLI's own status of its login on the host (`gh auth status`), as `login()` runs it and `checked` says it.
+    var loginStatus: [String] { get }
+    /// The CLI's own sign-in through a page the person opens, as it runs detached; nil for a CLI that has none that
+    /// runs without a terminal.
+    var signin: [String]? { get }
+    /// The CLI's own login with a token, which it reads on its standard input.
+    var tokenLogin: [String] { get }
 }
 
 extension HostClient {
     var host: GitHost { cli.host }
+
+    /// Who the CLI's own status says is signed in to the host: `signedIn` false, with the CLI's last words in `note`,
+    /// when no one is. The status is never asked for the token.
+    func login() async throws -> OwnerFacts {
+        let result = try await cli.ask(loginStatus)
+        if result.ok { return OwnerFacts(host: host, signedIn: true, user: SigninLog.user(in: result.said)) }
+        if HostCLI.outOfReach(result) { throw GitError.reach("\(host.title) is out of reach: \(result.tail(1)). Try again when the network answers.") }
+        return OwnerFacts(host: host, signedIn: false, note: result.tail(1))
+    }
+
+    /// Signs the CLI in with `token`, given on its standard input alone. Answers what the CLI said, for the caller to
+    /// read: a token the host refused is the person's to replace.
+    func login(token: CommandInput) async throws -> CommandResult {
+        try await cli.ask(tokenLogin, input: token)
+    }
 
     /// A file's text fitted to what one answer carries.
     static func fitted(_ text: String, path: String, ref: String?, size: Int?) -> FileFacts {

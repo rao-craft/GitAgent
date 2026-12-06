@@ -13,9 +13,15 @@ public struct GitLimits: Sendable, Equatable {
     public var poll: Double
     /// How long a run that was just started, or a commit that was just pushed, is given to show up.
     public var appear: Double
+    /// Installing a CLI with Homebrew, which may first bring itself up to date.
+    public var install: Double
+    /// How long a sign-in started detached is given to print the page to open and its code.
+    public var signin: Double
 
-    public init(call: Double = 60, push: Double = 300, watch: Double = 600, poll: Double = 5, appear: Double = 20) {
+    public init(call: Double = 60, push: Double = 300, watch: Double = 600, poll: Double = 5, appear: Double = 20,
+                install: Double = 600, signin: Double = 20) {
         self.call = call; self.push = push; self.watch = watch; self.poll = poll; self.appear = appear
+        self.install = install; self.signin = signin
     }
 
     public static let standard = GitLimits()

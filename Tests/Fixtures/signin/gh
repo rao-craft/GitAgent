@@ -1,0 +1,56 @@
+#!/bin/sh
+# A stand-in `gh` for the sign-in tests: `--version`, `auth status`, `auth login --web` (prints a one-time code and a
+# page as `gh` does with no terminal, then waits until the test says the person entered it) and
+# `auth login --with-token` (reads the token on standard input). Its state is a folder the test names in
+# GIT_SIGNIN_STATE: `argv` (every command line it was given), `stdin` (what a token login read), `signed-in` (the
+# login), `entered` (the person finished the page). It reaches nothing.
+state="${GIT_SIGNIN_STATE:?GIT_SIGNIN_STATE names the state folder}"
+printf '%s\n' "$*" >> "$state/argv"
+case "$1" in
+--version)
+  echo "gh version 2.103.3 (2026-11-20)"
+  exit 0 ;;
+auth)
+  case "$2" in
+  status)
+    if [ -f "$state/signed-in" ]; then
+      echo "github.com"
+      echo "  ✓ Logged in to github.com account $(cat "$state/signed-in") (keyring)"
+      echo "  - Active account: true"
+      echo "  - Token: gho_************************************"
+      exit 0
+    fi
+    echo "You are not logged into any GitHub hosts. To log in, run: gh auth login" >&2
+    exit 1 ;;
+  login)
+    for word in "$@"; do
+      if [ "$word" = "--with-token" ]; then
+        token=$(cat)
+        [ -n "$token" ] || { echo "error: no token on standard input" >&2; exit 1; }
+        printf '%s' "$token" > "$state/stdin"
+        echo mara > "$state/signed-in"
+        exit 0
+      fi
+    done
+    for word in "$@"; do
+      if [ "$word" = "--web" ]; then
+        echo "! First copy your one-time code: WDJB-MJHT" >&2
+        echo "Open this URL to continue in your web browser: https://github.com/login/device" >&2
+        waited=0
+        while [ ! -f "$state/entered" ]; do
+          sleep 0.1
+          waited=$((waited + 1))
+          [ "$waited" -lt 300 ] || { echo "error: the device code has expired" >&2; exit 1; }
+        done
+        echo "✓ Authentication complete." >&2
+        echo mara > "$state/signed-in"
+        echo "✓ Logged in as mara" >&2
+        exit 0
+      fi
+    done
+    echo "--web or --with-token required when not running interactively" >&2
+    exit 1 ;;
+  esac ;;
+esac
+echo "unknown command \"$1\" for \"gh\"" >&2
+exit 1

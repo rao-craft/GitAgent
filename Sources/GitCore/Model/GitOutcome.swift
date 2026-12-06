@@ -29,6 +29,10 @@ public struct GitOutcome: Sendable, Equatable {
     public var secrets: [String]?
     public var file: FileFacts?
     public var commit: CommitFacts?
+    /// The host's CLI as `setup` read it back.
+    public var cli: CLIFacts?
+    /// Where the CLI stands with its login, as `login` and `status` read it.
+    public var signin: SigninFacts?
     public var did: [Did] = []
     public var expected: [Wanted] = []
     public var notes: [String] = []

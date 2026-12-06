@@ -65,6 +65,48 @@ final class ProcessTests: XCTestCase {
         XCTAssertEqual(result.out, "")
     }
 
+    func testAGivenInputIsTheChildsStandardInputAndNeverItsLine() async {
+        let given = Command("cat", [], seconds: 10, input: CommandInput("made-up-value"))
+        let result = await ProcessRunner(environment: system).run(given)
+        XCTAssertEqual(result.out, "made-up-value\n", "read on standard input, then closed")
+        XCTAssertEqual(given.line, "cat")
+        XCTAssertFalse("\(given)".contains("made-up-value"))
+        XCTAssertFalse(String(reflecting: given).contains("made-up-value"))
+        XCTAssertEqual("\(CommandInput("made-up-value"))", "standard input, withheld")
+        let early = await ProcessRunner(environment: system).run(Command("true", [], seconds: 10, input: CommandInput(String(repeating: "x", count: 200_000))))
+        XCTAssertTrue(early.ok, "a child that reads none of it ends this process no harm")
+    }
+
+    func testADetachedStartOutlivesItsCallWritesItsLogAndHoldsNothingOfOurs() async throws {
+        let folder = try scratch("detached")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tool = folder.appendingPathComponent("signin-stand")
+        try "#!/bin/sh\necho \"one-time code: AB12-CD34\"\nls /dev/fd\necho \"in $(pwd)\"\nexec sleep 30\n".write(to: tool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+        let log = folder.appendingPathComponent("stand.log").path
+        // A descriptor of ours that is not closed on exec, as a runner's pipe to its host might be: never handed down.
+        let ours = open("/dev/null", O_RDONLY)
+        defer { close(ours) }
+        let runner = ProcessRunner(environment: ["PATH": folder.path + ":/usr/bin:/bin"])
+        guard case .running(let pid) = await runner.start(Command("signin-stand", [], in: folder.path), log: log) else { return XCTFail("did not start") }
+        var text = ""
+        for _ in 0..<100 where !text.contains("in /") {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            text = (try? String(contentsOfFile: log, encoding: .utf8)) ?? ""
+        }
+        XCTAssertTrue(text.contains("one-time code: AB12-CD34"), "what it prints goes to its log")
+        XCTAssertTrue(text.contains("in /") && text.contains(folder.lastPathComponent + "\n"), "it runs where it was told")
+        // `ls /dev/fd` in a shell given nothing but its three lists five: those three and two `ls` opens itself.
+        let descriptors = text.split(separator: "\n").filter { Int($0) != nil }
+        XCTAssertLessThanOrEqual(descriptors.count, 5, "only standard input and its log are handed down: \(descriptors)")
+        XCTAssertTrue(runner.alive(pid), "it runs on after the start has answered")
+        runner.stop(pid)
+        for _ in 0..<100 where runner.alive(pid) { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertFalse(runner.alive(pid), "stopped, and waited for so it leaves no zombie")
+        let missing = await runner.start(Command("no-such-tool-anywhere", []), log: log)
+        XCTAssertEqual(missing, .missing)
+    }
+
     func testRecordedAnswersComeInOrderAndTheLongestKeyWins() async {
         let runner = RecordedRunner()
             .on("gh repo view", out: "any")

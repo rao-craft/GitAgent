@@ -57,7 +57,7 @@ final class GitAgentTests: XCTestCase {
         let git = AnyAgentPackage(GitAgent.self)
         XCTAssertEqual(git.schema, .object([
             .init(name: "action", schema: .choice(["status", "owners", "list", "show", "runs", "secrets", "create", "push", "tag", "release", "pr",
-                                                   "workflow", "settings", "mirror", "visibility", "rename", "delete"]), required: false),
+                                                   "workflow", "settings", "mirror", "setup", "login", "visibility", "rename", "delete"]), required: false),
             .init(name: "host", schema: .choice(["github", "gitlab"]), required: false),
             .init(name: "owner", schema: .string, required: false),
             .init(name: "name", schema: .string, required: false),
@@ -96,8 +96,8 @@ final class GitAgentTests: XCTestCase {
         let git = AnyAgentPackage(GitAgent.self)
         XCTAssertEqual(git.phases, [.sourcing, .strategizing, .craft, .test])
         XCTAssertEqual(git.requires, [.internet])
-        XCTAssertEqual(git.keeps, "the routes it has used: which owner each project's repository went under, on this Mac only")
-        XCTAssertEqual(git.makes.map(\.kind), ["repository", "push", "tag", "release", "asset", "pr", "run", "settings", "mirror"])
+        XCTAssertEqual(git.keeps, "the routes it has used (which owner each project's repository went under) and a sign-in it started while the person finishes it, on this Mac only")
+        XCTAssertEqual(git.makes.map(\.kind), ["repository", "push", "tag", "release", "asset", "pr", "run", "settings", "mirror", "cli", "login"])
         XCTAssertTrue(git.makes.allSatisfy { $0.into.isEmpty }, "nothing it makes lands in the host's folder")
         XCTAssertEqual(Set(GitMoment.allCases.map(\.rawValue)), Set(AgentPhase.allCases.map(\.rawValue)), "the core's moments are Granite's phases, by name")
         XCTAssertEqual(Set(GitMoment.allCases.filter(\.changes).map(\.rawValue)), Set(AgentPhase.allCases.filter(\.changes).map(\.rawValue)))
@@ -119,9 +119,16 @@ final class GitAgentTests: XCTestCase {
                       "when two are left the call is refused with both",
                       "Nothing is said to be done until it is read back", "`git ls-remote`", "`did`", "`checked`",
                       "A repository with a release script of its own is released by running that script",
-                      "`brew install gh`", "`brew install glab`", "`gh auth login`", "the Mac is locked", "never switch credentials or change the remote's address",
-                      "never reads, prints or passes a token: never ask the person for one",
-                      "Do not run `gh`, `glab` or `git push` by hand"] {
+                      "`setup` installs the host's CLI (`brew install gh`, `brew install glab`) and reads it back by its version",
+                      "`login` signs it in and reads the login back", "answers at once with a page and a one-time code (`signin`)",
+                      "tell the person to open the page and enter the code, then call `login` or `status` again",
+                      "With a GH_TOKEN or GITLAB_TOKEN the host holds, `login` signs the CLI in with it",
+                      "on GitLab without one, it names the token for the person to enter into the host",
+                      "Both act, so a turn that gathers or plans puts them in the plan as steps",
+                      "call `setup`, or `brew install gh` in a terminal", "call `login`, or `gh auth login` in a terminal",
+                      "the Mac is locked", "never switch credentials or change the remote's address",
+                      "A token never passes through you: never ask the person to paste one into the conversation and never put one in a call",
+                      "Do not run `gh`, `glab`, `git push` or `gh auth login` by hand"] {
             XCTAssertTrue(guide.lowercased().contains(words.lowercased()), "the guide says \(words)")
         }
         XCTAssertFalse(guide.contains("\n"), "one paragraph, as a host's prompt carries it")

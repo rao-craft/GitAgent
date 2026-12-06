@@ -66,6 +66,43 @@ final class GitBuildTests: XCTestCase {
             XCTAssertEqual(refusal.kind, .call)
             XCTAssertTrue(try XCTUnwrap(refusal.reasons.first).contains("Put it in the plan as a step"), "the fix crosses with it")
         }
+
+        // `login` over the wire, against the stand-in `gh`: a token the host holds crosses on the runner's standard input
+        // and reaches the CLI's; the sign-in page is answered while the CLI still waits, which a runner that handed the
+        // CLI its pipe to the host could not do.
+        let state = try Self.folder()
+        addTeardownBlock {
+            FileManager.default.createFile(atPath: state.appendingPathComponent("entered").path, contents: Data())
+            try? FileManager.default.removeItem(at: state)
+        }
+        var signing = ProcessInfo.processInfo.environment
+        signing[RecordedRunner.variable] = nil
+        signing["PATH"] = GitSigninTests.stand.path + ":/usr/bin:/bin"
+        signing["GIT_SIGNIN_STATE"] = state.path
+        let login = try JSONSerialization.data(withJSONObject: ["action": "login"])
+        let token = "tok_madeup_0123456789"
+        let signedIn = try await AgentProcess(executable: executable, environment: signing)
+            .perform(word: "git", input: login, host: AgentHost(directory: project.path, ask: "sign in to GitHub", phase: .craft, support: support,
+                                                                secrets: ["GH_TOKEN": token]))
+        XCTAssertEqual(try JSONDecoder().decode(GitResult.self, from: signedIn).did?.map(\.state), [.created])
+        XCTAssertEqual(try String(contentsOf: state.appendingPathComponent("stdin"), encoding: .utf8), token, "the CLI read it on its standard input")
+        XCTAssertFalse(try String(contentsOf: state.appendingPathComponent("argv"), encoding: .utf8).contains(token), "never an argument")
+        XCTAssertFalse(String(decoding: signedIn, as: UTF8.self).contains(token), "never in what crosses back")
+
+        try FileManager.default.removeItem(at: state.appendingPathComponent("signed-in"))
+        let began = Date()
+        let waiting = try await AgentProcess(executable: executable, environment: signing)
+            .perform(word: "git", input: login, host: AgentHost(directory: project.path, ask: "sign in to GitHub", phase: .craft, support: support))
+        XCTAssertLessThan(Date().timeIntervalSince(began), 15, "answered while the sign-in waits up to 30 seconds")
+        XCTAssertEqual(try JSONDecoder().decode(GitResult.self, from: waiting).interactions,
+                       [.signin(url: "https://github.com/login/device", code: "WDJB-MJHT", title: "Sign gh in to GitHub")])
+        let record = try XCTUnwrap(Signins(support: support)?.read(.github))
+        XCTAssertEqual(kill(record.pid, 0), 0, "the sign-in outlives the runner that started it")
+        FileManager.default.createFile(atPath: state.appendingPathComponent("entered").path, contents: Data())
+        for _ in 0..<200 where kill(record.pid, 0) == 0 { try await Task.sleep(nanoseconds: 50_000_000) }
+        let done = try await AgentProcess(executable: executable, environment: signing)
+            .perform(word: "git", input: login, host: AgentHost(directory: project.path, ask: "sign in to GitHub", phase: .craft, support: support))
+        XCTAssertEqual(try JSONDecoder().decode(GitResult.self, from: done).did?.map(\.state), [.created], "a later call reads the login back")
     }
 
     static func folder() throws -> URL {

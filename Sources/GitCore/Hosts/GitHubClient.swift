@@ -9,6 +9,14 @@ struct GitHubClient: HostClient {
     static let runFields = "databaseId,workflowName,displayTitle,status,conclusion,headBranch,headSha,event,createdAt,url"
     static let pullFields = "number,title,state,headRefName,baseRefName,url,isDraft"
 
+    var loginStatus: [String] { ["auth", "status", "--active", "--hostname", host.site] }
+    /// PIN: `--web` WITH NO TERMINAL PRINTS THE PAGE INSTEAD OF OPENING IT (gh's source, read 2026-12-06; not yet run
+    /// against a real account): it writes "First copy your one-time code: …" and "Open this URL to continue in your web
+    /// browser: …", then waits for the person, up to the code's 15 minutes. `--git-protocol` is given so it asks
+    /// nothing; both flags are in the help recorded from gh 2.103.3.
+    var signin: [String]? { ["auth", "login", "--web", "--hostname", host.site, "--git-protocol", "https"] }
+    var tokenLogin: [String] { ["auth", "login", "--hostname", host.site, "--with-token"] }
+
     func account() async throws -> OwnerFacts {
         let user = try await cli.call(["api", "user", "--jq", ".login"])
         guard user.ok, !user.text.isEmpty else { throw cli.failure(user, doing: "Reading who `gh` is signed in as") }
