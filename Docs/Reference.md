@@ -159,7 +159,7 @@ Both act: refused in sourcing and strategizing, as every action that changes som
     `glab auth login --hostname gitlab.com --stdin`, the token on standard input and nowhere else, then the status
     read back (`created`). A sign-in page still waiting is stopped first: the person chose the token. A token the
     host refused is answered with the token asked for again (below), not a refusal.
-  - **GitHub, no token**: `gh auth login --web --hostname github.com --git-protocol https`, started detached in the
+  - **GitHub, no token**: `gh auth login --web --hostname github.com`, started detached in the
     agent's own folder (`signin/`), its output written to `signin/github.log`. With no terminal `gh` prints the code
     and the page instead of opening a browser ("First copy your one-time code: …", "Open this URL to continue in your
     web browser: …") and waits up to 15 minutes. The call reads both (within 20 seconds; a sign-in that prints no
@@ -167,14 +167,28 @@ Both act: refused in sourcing and strategizing, as every action that changes som
     `signin` interaction, the login in `expected`, and a `signin` problem. A second `login` while it waits says the
     same page again and starts nothing; once it has ended, `login` or `status` reads the status back (`created`) and
     forgets it. One that ended without a login (its code ran out) is said, and the next `login` starts another. A
-    record past the code's 15 minutes is never signalled: that process id may be someone else's by then.
+    record past the code's 15 minutes is never signalled: that process id may be someone else's by then. No
+    `--git-protocol` is given: with no terminal `gh` asks nothing without it, and given, it would write over the
+    person's own `git_protocol`.
+  - **git's credential helper, after a login it made**: with no terminal `gh auth login` leaves git as it was, so a
+    push over https would have no credential. After a login read back as `created` (the page or a token), when
+    `gh config get git_protocol -h github.com` is not `ssh`, git's helpers for the host are read
+    (`git config --global --get-all credential.https://github.com.helper`); when they do not name `gh`'s own
+    (`!… auth git-credential`, after the last empty one), `gh auth setup-git --hostname github.com` runs and they are
+    read again. Said in a note once read back; a run that fails or does not read back is a `credential` problem
+    beside the login, which is still `created`. A login that was already there, a remote written over ssh and GitLab
+    leave git as it is.
   - **GitLab, no token**: `glab` has no sign-in page it can run without a terminal, so the answer asks for
     `GITLAB_TOKEN` by name: `signin` with `state: asked`, a `secret` interaction (the name, what it is for, where to
     make one), and a `signin` problem. Nothing is started.
 
 `status` reads a kept sign-in back before the folder: one still waiting is said again with its page and code (and a
 host that answers nothing without the login is a `reach` problem then, not a refusal); one that ended is read against
-the CLI's status and forgotten.
+the CLI's status, and forgotten only once read (a CLI that cannot be asked leaves it kept). A login read back sets
+git's credential helper as `login` does when the call may change something; while a turn gathers or plans, a login
+git cannot push with yet is a `credential` problem that says to put `login` in the plan, and the sign-in is kept for
+it. With a sign-in read back, a folder that is not a repository (or none) is a `call` problem beside it, not a
+refusal.
 
 A sign-in, as the answer carries it:
 
@@ -275,11 +289,13 @@ A `GitResult` in `granite-answer/1`, with no file (`paths: []`). A `create`, whi
   `expected`.
 - **`problems`** kinds: `checks` (a run failed: `log` has the end of what it printed), `watch` (a run was still going
   when the watching stopped), `unpushed` (in test: what is here is not on the remote), `uncommitted` (changed files
-  beside a push), `reach`, `call`, `device` (by a refusal's kind: after `create`, the push that did not go; in a status, a remote that could not be read),
+  beside a push), `reach`, `call`, `device` (by a refusal's kind: after `create`, the push that did not go; in a status, a remote that could not be read, or beside a sign-in read back, a folder that is not a repository),
   `asset` (a release's file not there or not whole), `run` (a started run that did not show up), `release-script`
   (beside a tag made in a repository that has one), `settings` (GitLab keeps no homepage), `workflow`, `name` (in a
   route: the name is taken), `route` (the route could not be kept), `remote` (the folder's `origin` could not be
-  rewritten after a rename), `signin` (a login that waits on the person: a page to finish, or a token to enter).
+  rewritten after a rename), `signin` (a login that waits on the person: a page to finish, or a token to enter),
+  `credential` (after a login it made, git's credential helper for the host is not `gh`'s: a push over https may not
+  use that login).
 - **`interactions`**: what the call asks a client to do, `[]` when nothing: `signin` (open `url`, enter `code`) while
   a sign-in waits, `secret` (let the person enter the token `name` into the host) while one is asked for. A client
   that shows neither loses nothing: `notes` and `signin` say the same.
@@ -329,7 +345,8 @@ page.
 The folder's own git: `rev-parse`, `symbolic-ref`, `log -1`, `config --get remote.<name>.url` (the address as the
 folder writes it), `status --porcelain`, `ls-remote <remote> <ref>` (a tag with its `^{}` beside it), `for-each-ref`,
 `cat-file -e`, `rev-list --left-right --count`, `push`, `tag`, `remote add`, `remote set-url` (after a rename only). It never
-fetches, pulls, commits, checks out or resets.
+fetches, pulls, commits, checks out or resets. Of git's own config outside the folder it reads one key, after a login it
+made: `config --global --get-all credential.https://github.com.helper`.
 
 | | GitHub (`gh`) | GitLab (`glab`) |
 |---|---|---|
@@ -352,8 +369,9 @@ fetches, pulls, commits, checks out or resets.
 | How a remote is written | `config get git_protocol -h github.com` | `config get git_protocol` |
 | Install (`setup`) | `brew install gh`, read back by `gh --version` | `brew install glab`, read back by `glab --version` |
 | The login (`login`, `status`) | `auth status --active --hostname github.com` | `auth status --hostname gitlab.com` |
-| Sign in with a page | `auth login --web --hostname github.com --git-protocol https`, detached | none without a terminal: the token is asked for |
+| Sign in with a page | `auth login --web --hostname github.com`, detached | none without a terminal: the token is asked for |
 | Sign in with a token | `auth login --hostname github.com --with-token`, the token on stdin | `auth login --hostname gitlab.com --stdin`, the token on stdin |
+| git's credential helper (after a login it made, on https) | `auth setup-git --hostname github.com`, read back by git's config | none |
 
 Watching is the agent's own: it reads `run list` or `run view` again until nothing is going or its time is up. It
 does not use `gh run watch`, whose time it cannot bound, or `glab ci view`, which needs a terminal.

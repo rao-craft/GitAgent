@@ -164,7 +164,8 @@ public struct GitAgent: GraniteAgentPackage {
         and answers at once with a page and a one-time code (`signin`): tell the person to open the page and enter \
         the code, then call `login` or `status` again to read the login back. With a GH_TOKEN or GITLAB_TOKEN the \
         host holds, `login` signs the CLI in with it; on GitLab without one, it names the token for the person to \
-        enter into the host. Both act, so a turn that gathers or plans puts them in the plan as steps. \
+        enter into the host. After a GitHub login it made, on https, it makes `gh` git's credential helper so a push \
+        uses that login. Both act, so a turn that gathers or plans puts them in the plan as steps. \
         Read a refusal for its fix: a CLI that is not installed (call `setup`, or `brew install gh` in a terminal); \
         no login (call `login`, or `gh auth login` in a terminal); a push refused at the ssh key (the Mac is \
         locked: the person unlocks it, and you never switch credentials or change the remote's address); a name \
@@ -192,7 +193,7 @@ public struct GitAgent: GraniteAgentPackage {
         AgentMake(kind: "mirror", what: "the repository's branches and tags copied to the other host", into: []),
         AgentMake(kind: "cli", what: "the host's CLI (`gh`, `glab`) installed on this Mac with Homebrew, read back by its version", into: [],
                   never: "installed another way than the line a refusal names"),
-        AgentMake(kind: "login", what: "the host's CLI signed in: through its own sign-in page the person finishes, or a token the host holds; read back by the CLI's own status", into: [],
+        AgentMake(kind: "login", what: "the host's CLI signed in: through its own sign-in page the person finishes, or a token the host holds; read back by the CLI's own status, and on GitHub over https made git's credential helper", into: [],
                   never: "a token in an argument, an answer, a note or a file"),
     ]
     /// Every phase of a host's work. In sourcing and strategizing it only reads, as listing them promises.

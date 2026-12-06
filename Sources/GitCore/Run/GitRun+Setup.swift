@@ -9,6 +9,10 @@ import Foundation
 /// at once: the CLI is started detached in the agent's own folder, its page and code are read from what it prints, and
 /// the call answers with them. Its process and code are kept (`Signins`), so a later `login` or `status` says it again
 /// while it waits and reads the login back once it ends.
+/// PIN: A LOGIN THIS AGENT MADE IS ONE GIT PUSHES WITH. With no terminal the CLI's login leaves git as it was, so after
+/// a login read back as made (`created`), on a host whose remotes are written over https, the CLI is made git's
+/// credential helper for the host and that is read back from git's own config. A login that was already there is
+/// left as it is, and so is git.
 /// PIN: A TOKEN IS ASKED FOR BY NAME. With no sign-in page (GitLab), or a token the host refused, the answer names the
 /// token (`GH_TOKEN`, `GITLAB_TOKEN`), what it is for and where to make one; the person enters it into the host, never
 /// into the conversation.
@@ -68,6 +72,7 @@ extension GitRun {
             outcome.note(pending == nil
                 ? "`\(host.tool)` is already signed in to \(host.title) as \(user): nothing was started."
                 : "`\(host.tool)` is signed in to \(host.title) as \(user): the person finished the sign-in page.")
+            if pending != nil { await gitLogin(&outcome, client: client) }
             return outcome
         }
         let secret = host.secret
@@ -110,6 +115,7 @@ extension GitRun {
         outcome.signin = SigninFacts(host: host, state: .signedIn, user: after.user)
         outcome.done("login", host.site, .created, checked: "\(Self.read(client)) answered: signed in as \(user)")
         outcome.note("Signed `\(host.tool)` in to \(host.title) as \(user) with the \(secret.name) the host holds, given on the CLI's standard input.")
+        await gitLogin(&outcome, client: client)
         return outcome
     }
 
@@ -192,11 +198,64 @@ extension GitRun {
         signins?.forget(record.host)
     }
 
+    // MARK: git's credential helper
+
+    /// Makes the CLI git's credential helper for its host, so a push over https uses the login just made: read first,
+    /// changed only when git names another, and read back from git's own config. What stands in the way is a problem
+    /// beside the login, never a refusal: the login itself is done.
+    func gitLogin(_ outcome: inout GitOutcome, client: any HostClient) async {
+        guard let arguments = client.gitSetup, await gitHelped(client) == false else { return }
+        let host = client.host
+        let shown = "`\(([host.tool] + arguments.prefix(2)).joined(separator: " "))`"
+        let fix = "A push over https may not use this login: run \(shown) in a terminal, then push."
+        note("making \(host.tool) git's credential helper for \(host.site)")
+        let result: CommandResult
+        do {
+            result = try await client.cli.ask(arguments)
+        } catch {
+            outcome.problem("credential", "\(shown) could not run: \((error as? GitError)?.description ?? error.localizedDescription) \(fix)")
+            return
+        }
+        guard result.ok else {
+            outcome.problem("credential", "\(shown) failed: \(result.tail(1)). \(fix)")
+            return
+        }
+        guard await gitHelped(client) == true else {
+            outcome.problem("credential", "\(shown) exited clean, and `git config --global --get-all \(client.helperKey)` does not name `\(host.tool)`. \(fix)")
+            return
+        }
+        outcome.note("\(shown) made `\(host.tool)` git's credential helper for https://\(host.site), read back by `git config --global --get-all \(client.helperKey)`: a push over https uses this login.")
+    }
+
+    /// Whether git pushes to the host over https with the CLI's login: nil when that is not this agent's to set (a CLI
+    /// it runs no such command for, or remotes written over ssh), else whether git's helpers for the host name the CLI.
+    func gitHelped(_ client: any HostClient) async -> Bool? {
+        guard client.gitSetup != nil, (try? await client.scheme()) != .ssh else { return nil }
+        let read = await runner.run(Command("git", ["config", "--global", "--get-all", client.helperKey], seconds: limits.call))
+        return read.ok && Self.helps(client.host.tool, read.out)
+    }
+
+    /// Whether git's credential helpers, as `git config --get-all` lists them, name `tool`'s own
+    /// (`!/opt/homebrew/bin/gh auth git-credential`) among those after the last empty one, which clears the ones before.
+    static func helps(_ tool: String, _ listed: String) -> Bool {
+        var lines = listed.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        if lines.last == "" { lines.removeLast() }
+        let live = lines.lastIndex(of: "").map { lines[($0 + 1)...] } ?? lines[...]
+        let suffix = " auth git-credential"
+        return live.contains { line in
+            guard line.hasPrefix("!"), line.hasSuffix(suffix) else { return false }
+            let path = line.dropFirst().dropLast(suffix.count).trimmingCharacters(in: CharacterSet(charactersIn: "'\" "))
+            return URL(fileURLWithPath: path).lastPathComponent == tool
+        }
+    }
+
     // MARK: status
 
     /// The sign-ins this agent started, read back for `status`: one still waiting is said again with its page and
-    /// code; one that ended is read against the CLI's own status, and forgotten.
-    func readBack(_ outcome: inout GitOutcome) async throws {
+    /// code; one that ended is read against the CLI's own status, and forgotten once read. For a login it made, the CLI
+    /// is made git's credential helper when the call may change something (`changes`); while nothing may change, a
+    /// login git cannot push with yet is kept for the `login` that finishes it.
+    func readBack(_ outcome: inout GitOutcome, changes: Bool) async throws {
         guard let signins else { return }
         for record in signins.all() {
             let host = record.host
@@ -204,15 +263,23 @@ extension GitRun {
                 waiting(&outcome, record)
                 continue
             }
-            signins.forget(host)
-            let status = try await client(host).login()
-            if status.signedIn {
-                outcome.signin = SigninFacts(host: host, state: .signedIn, user: status.user, started: record.started)
-                outcome.note("`\(host.tool)` is signed in to \(host.title) as \(status.user ?? "an account"): the person finished the sign-in started at \(record.started).")
-            } else {
+            let client = client(host)
+            let status = try await client.login()
+            guard status.signedIn else {
+                signins.forget(host)
                 outcome.signin = SigninFacts(host: host, state: .ended, url: record.url, started: record.started)
                 outcome.problem("signin", "The sign-in of `\(host.tool)` started at \(record.started) ended without a login: its code lives \(Int(Signins.lifetime / 60)) minutes. Call `login` to start another.")
+                continue
             }
+            outcome.signin = SigninFacts(host: host, state: .signedIn, user: status.user, started: record.started)
+            outcome.note("`\(host.tool)` is signed in to \(host.title) as \(status.user ?? "an account"): the person finished the sign-in started at \(record.started).")
+            if changes {
+                await gitLogin(&outcome, client: client)
+            } else if await gitHelped(client) == false {
+                outcome.problem("credential", "git does not push to \(host.site) over https with this login until `\(host.tool)` is its credential helper, which nothing sets while a turn gathers or plans: put `login` in the plan, and it sets that when the step is carried out.")
+                continue
+            }
+            signins.forget(host)
         }
     }
 

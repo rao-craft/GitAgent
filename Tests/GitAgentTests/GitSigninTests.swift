@@ -6,8 +6,9 @@ import XCTest
 
 /// `login` as a host calls it, through the roster and Granite's checks: the sign-in page and code as a `signin`
 /// interaction, the login read back by a later call, a token the host holds reaching the CLI's standard input and no
-/// answer, and GitLab's token asked for by name. The real `ProcessRunner` runs a stand-in `gh` (`Fixtures/signin/gh`)
-/// that prints a code and a page and waits for the test to say the person entered it; it reaches nothing.
+/// answer, GitLab's token asked for by name, and git's credential helper made `gh`'s after a login it made. The real
+/// `ProcessRunner` runs a stand-in `gh` (`Fixtures/signin/gh`) that prints a code and a page and waits for the test to
+/// say the person entered it; it reaches nothing, and git's config is a file of the test's own (`GIT_CONFIG_GLOBAL`).
 final class GitSigninTests: XCTestCase {
     static let stand = GitAgentTests.fixtures.deletingLastPathComponent().appendingPathComponent("signin", isDirectory: true)
     /// A made-up token: nothing real is ever handed to a test.
@@ -17,7 +18,9 @@ final class GitSigninTests: XCTestCase {
     var state: URL!
     var support: URL!
     var work: URL!
+    var gitConfig: URL!
     var path: String?
+    var global: String?
 
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("git-signin-\(UUID().uuidString.prefix(8))", isDirectory: true)
@@ -25,9 +28,13 @@ final class GitSigninTests: XCTestCase {
         support = root.appendingPathComponent("support", isDirectory: true)
         work = root.appendingPathComponent("work", isDirectory: true)
         for url in [state, support, work] { try FileManager.default.createDirectory(at: url!, withIntermediateDirectories: true) }
+        gitConfig = root.appendingPathComponent("gitconfig")
         path = ProcessInfo.processInfo.environment["PATH"]
+        global = ProcessInfo.processInfo.environment["GIT_CONFIG_GLOBAL"]
         setenv("PATH", Self.stand.path + ":/usr/bin:/bin", 1)
         setenv("GIT_SIGNIN_STATE", state.path, 1)
+        // git's own config for the test: never the person's.
+        setenv("GIT_CONFIG_GLOBAL", gitConfig.path, 1)
         unsetenv(RecordedRunner.variable)
     }
 
@@ -35,6 +42,7 @@ final class GitSigninTests: XCTestCase {
         // A sign-in a failed test left waiting is told the person finished, so it ends.
         FileManager.default.createFile(atPath: state.appendingPathComponent("entered").path, contents: Data())
         if let path { setenv("PATH", path, 1) }
+        if let global { setenv("GIT_CONFIG_GLOBAL", global, 1) } else { unsetenv("GIT_CONFIG_GLOBAL") }
         unsetenv("GIT_SIGNIN_STATE")
         unsetenv(RecordedRunner.variable)
         try? FileManager.default.removeItem(at: root)
@@ -69,7 +77,9 @@ final class GitSigninTests: XCTestCase {
         XCTAssertEqual((waiting["expected"] as? [[String: Any]])?.compactMap { $0["kind"] as? String }, ["login"])
         XCTAssertEqual((waiting["made"] as? [Any])?.count, 0)
         let argv = try String(contentsOf: state.appendingPathComponent("argv"), encoding: .utf8)
-        XCTAssertTrue(argv.contains("auth login --web --hostname github.com --git-protocol https"))
+        XCTAssertTrue(argv.contains("auth login --web --hostname github.com\n"))
+        XCTAssertFalse(argv.contains("--git-protocol"), "gh's own setting is left as it is")
+        XCTAssertFalse(argv.contains("auth setup-git"), "git is left as it is while the person has yet to finish")
         let record = try XCTUnwrap(Signins(support: support.path)?.read(.github))
         XCTAssertEqual(kill(record.pid, 0), 0, "the sign-in runs on after the call answered")
 
@@ -84,6 +94,19 @@ final class GitSigninTests: XCTestCase {
         XCTAssertEqual((done["interactions"] as? [Any])?.count, 0)
         XCTAssertEqual((done["signin"] as? [String: Any])?["user"] as? String, "mara")
         XCTAssertNil(Signins(support: support.path)?.read(.github))
+        try assertGitPushesWithGh(done)
+    }
+
+    /// The login just made is the one git pushes with over https: `gh auth setup-git` ran, git's config names `gh`'s
+    /// helper after the empty one that clears the rest, and the answer says so with no problem.
+    func assertGitPushesWithGh(_ answer: [String: Any], file: StaticString = #filePath, line: UInt = #line) throws {
+        let argv = try String(contentsOf: state.appendingPathComponent("argv"), encoding: .utf8)
+        XCTAssertTrue(argv.contains("auth setup-git --hostname github.com"), file: file, line: line)
+        let config = try String(contentsOf: gitConfig, encoding: .utf8)
+        XCTAssertTrue(config.contains("[credential \"https://github.com\"]"), config, file: file, line: line)
+        XCTAssertTrue(config.contains("auth git-credential"), config, file: file, line: line)
+        XCTAssertTrue(try XCTUnwrap(answer["notes"] as? [String]).contains { $0.contains("made `gh` git's credential helper for https://github.com") }, file: file, line: line)
+        XCTAssertEqual((answer["problems"] as? [Any])?.count, 0, file: file, line: line)
     }
 
     func testATokenTheHostHoldsReachesOnlyTheCLIsStandardInput() async throws {
@@ -95,6 +118,7 @@ final class GitSigninTests: XCTestCase {
         XCTAssertFalse(argv.contains(token), "never an argument")
         XCTAssertFalse(String(decoding: data, as: UTF8.self).contains(token), "never in the answer")
         XCTAssertTrue(try XCTUnwrap(object["notes"] as? [String]).contains { $0.contains("with the GH_TOKEN the host holds") })
+        try assertGitPushesWithGh(object)
     }
 
     func testGitLabAsksForItsTokenByNameAndTheAnswerHoldsNoValue() async throws {

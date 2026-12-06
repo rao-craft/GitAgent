@@ -57,7 +57,8 @@ model may call it whenever a request is about the project's repository.
   `login` signs it in: on GitHub it starts `gh`'s own sign-in and answers at once with the page to open and the
   one-time code to enter there; once you have, the next call reads the login back. With a token you gave Craft for it
   (`GH_TOKEN`, `GITLAB_TOKEN`) it signs the CLI in with that; on GitLab without one, it asks Craft to ask you for it,
-  by name, with the page where you make one.
+  by name, with the page where you make one. After a GitHub login it made, on a Mac whose remotes are written over
+  https, it runs `gh auth setup-git` so git pushes with that login; `gh`'s own protocol setting is left as it is.
 - **No files in your project.** Nothing is written in the project. The routes it keeps (which owner each project
   went under) and a sign-in it is waiting on live in the agent's own folder on this Mac.
 

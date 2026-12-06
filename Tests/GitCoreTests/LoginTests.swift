@@ -3,11 +3,18 @@ import XCTest
 
 /// `login`: the CLI's login read first; on GitHub its own sign-in started detached and answered at once with the page
 /// and code; a token the host holds given on the CLI's standard input alone; on GitLab a token asked for by name; the
-/// login read back by the CLI's own status, from a later `login` or `status`.
+/// login read back by the CLI's own status, from a later `login` or `status`; git's credential helper made `gh`'s after a
+/// login it made, on https.
 final class LoginTests: XCTestCase {
     let folder = "/work/tidegauge"
     let status = "gh auth status --active --hostname github.com"
-    let web = "gh auth login --web --hostname github.com --git-protocol https"
+    let web = "gh auth login --web --hostname github.com"
+    let scheme = "gh config get git_protocol -h github.com"
+    let helpers = "git config --global --get-all credential.https://github.com.helper"
+    let setupGit = "gh auth setup-git --hostname github.com"
+    /// What `git config --get-all` lists once `gh auth setup-git` ran: the empty helper that clears the ones before it,
+    /// then `gh`'s own.
+    let ghHelper = "\n!/opt/homebrew/bin/gh auth git-credential\n"
     /// A made-up token: nothing real is ever handed to a test.
     let token = "tok_madeup_0123456789"
 
@@ -31,6 +38,7 @@ final class LoginTests: XCTestCase {
         XCTAssertEqual(outcome.expected, [Wanted(kind: "login", name: "github.com")])
         XCTAssertFalse(runner.ran("gh auth login"))
         XCTAssertFalse(runner.lines.contains { $0.contains("--show-token") || $0.contains("auth token") }, "the token is never read")
+        XCTAssertFalse(runner.ran(setupGit) || runner.ran(helpers), "a login that was already there leaves git as it is")
     }
 
     func testGitHubsSignInIsStartedDetachedAndAnsweredWithItsPageAndCode() async throws {
@@ -67,10 +75,15 @@ final class LoginTests: XCTestCase {
         let log = Signins(support: support.path)!.log(.github).path
         runner.end(501, log: log, out: "✓ Authentication complete.\n✓ Logged in as mara\n")
         runner.now(status, out: Said.authStatus())
+        runner.on(scheme, out: "https\n").on(helpers, status: 1).on(helpers, out: ghHelper).on(setupGit)
         let outcome = try await run(runner).run(login())
         XCTAssertEqual(outcome.did, [Did(kind: "login", name: "github.com", state: .created, checked: "`\(status)` answered: signed in as mara")])
         XCTAssertEqual(outcome.signin?.state, .signedIn)
         XCTAssertTrue(try XCTUnwrap(outcome.notes.first).contains("the person finished the sign-in page"))
+        XCTAssertTrue(index(of: helpers, in: runner) < index(of: setupGit, in: runner), "git's helpers read before they are changed")
+        XCTAssertEqual(runner.lines.filter { $0 == helpers }.count, 2, "and read back after")
+        XCTAssertTrue(try XCTUnwrap(outcome.notes.last).contains("`gh auth setup-git` made `gh` git's credential helper for https://github.com"))
+        XCTAssertTrue(outcome.problems.isEmpty)
         XCTAssertNil(Signins(support: support.path)?.read(.github), "read back, then forgotten")
         XCTAssertFalse(FileManager.default.fileExists(atPath: log))
         XCTAssertTrue(runner.stopped.isEmpty, "a sign-in that ended is not signalled")
@@ -87,6 +100,7 @@ final class LoginTests: XCTestCase {
 
         runner.end(501)
         runner.now(status, out: Said.authStatus())
+        runner.on(helpers, out: ghHelper)
         runner.now("gh repo view tidewater/tidegauge --json", out: Said.repo("tidewater/tidegauge")).remoteHead(Sha.a)
             .on("gh api repos/tidewater/tidegauge/commits/\(Sha.a)/check-runs", out: Said.checks()).on("gh api repos/tidewater/tidegauge/commits/\(Sha.a)/status", out: Said.noStatuses)
         outcome = try await run(runner).run(GitRequest(directory: folder, moment: .sourcing))
@@ -94,6 +108,7 @@ final class LoginTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(outcome.notes.first).contains("signed in to GitHub as mara: the person finished the sign-in"))
         XCTAssertEqual(outcome.remote?.repository, "tidewater/tidegauge")
         XCTAssertNil(Signins(support: support.path)?.read(.github))
+        XCTAssertFalse(runner.ran(setupGit), "git already pushes with gh's login: nothing changed")
         outcome = try await run(runner).run(GitRequest(directory: folder, moment: .sourcing))
         XCTAssertNil(outcome.signin, "read back once")
 
@@ -120,7 +135,7 @@ final class LoginTests: XCTestCase {
 
     func testAHeldTokenGoesOnTheCLIsStandardInputAloneAndIsReadBack() async throws {
         let runner = RecordedRunner().on(status, status: 1, err: Said.authSignedOut).on(status, out: Said.authStatus())
-            .on("gh auth login --hostname github.com --with-token")
+            .on("gh auth login --hostname github.com --with-token").on(scheme, out: "ssh\n")
         // A sign-in page still waiting from before: the token the person chose wins, and the page is stopped.
         runner.running(504)
         try Signins(support: support.path)!.keep(Signins.Record(host: .github, pid: 504, url: "https://github.com/login/device", code: "WDJB-MJHT",
@@ -139,6 +154,7 @@ final class LoginTests: XCTestCase {
         XCTAssertFalse("\(outcome)".contains(token), "nothing the call answers holds it")
         XCTAssertEqual(runner.stopped, [504])
         XCTAssertNil(Signins(support: support.path)?.read(.github))
+        XCTAssertFalse(runner.ran(setupGit) || runner.ran(helpers), "remotes written over ssh: git is left as it is")
     }
 
     func testATokenTheHostRefusedIsAskedForAgainByName() async throws {
@@ -159,6 +175,7 @@ final class LoginTests: XCTestCase {
         XCTAssertEqual(outcome.did, [Did(kind: "login", name: "gitlab.com", state: .created, checked: "`glab auth status --hostname gitlab.com` answered: signed in as mara")])
         XCTAssertEqual(runner.calls.first { $0.line == "glab auth login --hostname gitlab.com --stdin" }?.input, CommandInput(token))
         XCTAssertFalse(runner.lines.contains { $0.contains(token) || $0.contains("--token") })
+        XCTAssertFalse(runner.ran("git config"), "glab is given no credential helper to set")
     }
 
     func testGitLabWithNoTokenAsksForItByName() async throws {
@@ -203,6 +220,99 @@ final class LoginTests: XCTestCase {
         XCTAssertTrue(outcome.notes.contains { $0.contains("ended without a login: a new one is started") })
         XCTAssertTrue(runner.stopped.isEmpty, "an id past its code's life is not this agent's to signal")
         XCTAssertEqual(Signins(support: support.path)?.read(.github)?.pid, 509)
+    }
+
+    // MARK: git's credential helper
+
+    func testASetupGitThatDoesNotReadBackIsAProblemBesideTheLogin() async throws {
+        let runner = RecordedRunner().on(status, status: 1, err: Said.authSignedOut).on(status, out: Said.authStatus())
+            .on("gh auth login --hostname github.com --with-token").on(scheme, out: "https\n")
+            .on(helpers, out: "osxkeychain\n").on(setupGit)
+        let outcome = try await run(runner, token: token).run(login())
+        XCTAssertEqual(outcome.did.map(\.state), [.created], "the login itself is done")
+        XCTAssertEqual(outcome.problems.map(\.kind), ["credential"])
+        XCTAssertTrue(try XCTUnwrap(outcome.problems.first?.text).contains("does not name `gh`"))
+        XCTAssertTrue(try XCTUnwrap(outcome.problems.first?.text).contains("run `gh auth setup-git` in a terminal"))
+
+        let failed = RecordedRunner().on(status, status: 1, err: Said.authSignedOut).on(status, out: Said.authStatus())
+            .on("gh auth login --hostname github.com --with-token").on(scheme, out: "https\n")
+            .on(helpers, status: 1).on(setupGit, status: 1, err: "error: could not write the git config\n")
+        let said = try await run(failed, token: token).run(login())
+        XCTAssertEqual(said.did.map(\.state), [.created])
+        XCTAssertEqual(said.problems.map(\.kind), ["credential"])
+        XCTAssertTrue(try XCTUnwrap(said.problems.first?.text).contains("`gh auth setup-git` failed: error: could not write the git config"))
+    }
+
+    func testWhileNothingMayChangeALoginGitCannotPushWithIsKeptForLogin() async throws {
+        let runner = RecordedRunner().folder(origin: nil).on(status, out: Said.authStatus()).on(scheme, out: "https\n")
+            .on(helpers, status: 1)
+        try Signins(support: support.path)!.keep(Signins.Record(host: .github, pid: 511, url: "https://github.com/login/device", code: "WDJB-MJHT",
+                                                                started: ISO8601DateFormatter().string(from: Date())))
+        let gathering = try await run(runner).run(GitRequest(directory: folder, moment: .sourcing))
+        XCTAssertEqual(gathering.signin?.state, .signedIn)
+        XCTAssertEqual(gathering.problems.map(\.kind), ["credential"])
+        XCTAssertTrue(try XCTUnwrap(gathering.problems.first?.text).contains("put `login` in the plan"))
+        XCTAssertFalse(runner.ran(setupGit), "nothing changes while a turn gathers")
+        XCTAssertNotNil(Signins(support: support.path)?.read(.github), "kept for the login that finishes it")
+
+        runner.on(helpers, out: ghHelper).on(setupGit)
+        let done = try await run(runner).run(login())
+        XCTAssertEqual(done.did.map(\.state), [.created])
+        XCTAssertTrue(runner.ran(setupGit))
+        XCTAssertTrue(done.problems.isEmpty)
+        XCTAssertNil(Signins(support: support.path)?.read(.github))
+    }
+
+    func testGitsHelpersAreReadForTheCLIsOwnAfterTheLastEmptyOne() {
+        XCTAssertTrue(GitRun.helps("gh", ghHelper))
+        XCTAssertTrue(GitRun.helps("gh", "!gh auth git-credential\n"))
+        XCTAssertTrue(GitRun.helps("gh", "\n!'/Users/mara/Tools and Bits/gh' auth git-credential\n"), "a path gh quoted")
+        XCTAssertFalse(GitRun.helps("gh", "osxkeychain\n"))
+        XCTAssertFalse(GitRun.helps("gh", "!/opt/homebrew/bin/gh auth git-credential\n\nosxkeychain\n"), "an empty helper after it clears it")
+        XCTAssertFalse(GitRun.helps("gh", "!/opt/homebrew/bin/glab auth git-credential\n"))
+        XCTAssertFalse(GitRun.helps("gh", ""))
+    }
+
+    // MARK: status with a sign-in and no repository
+
+    func testStatusInAFolderThatIsNotARepositoryStillSaysTheSignInReadBack() async throws {
+        // A new project with no `git init` yet: the person signed in so they could make its repository.
+        let runner = RecordedRunner().on(status, out: Said.authStatus()).on(scheme, out: "https\n").on(helpers, out: ghHelper)
+        try Signins(support: support.path)!.keep(Signins.Record(host: .github, pid: 512, url: "https://github.com/login/device", code: "WDJB-MJHT",
+                                                                started: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60))))
+        let outcome = try await run(runner).run(GitRequest(directory: folder, moment: .craft))
+        XCTAssertEqual(outcome.signin?.state, .signedIn)
+        XCTAssertEqual(outcome.signin?.user, "mara")
+        XCTAssertTrue(outcome.notes.contains { $0.contains("signed in to GitHub as mara: the person finished the sign-in") })
+        XCTAssertEqual(outcome.problems.map(\.kind), ["call"])
+        XCTAssertTrue(try XCTUnwrap(outcome.problems.first?.text).contains("is not a git repository"))
+        XCTAssertNil(outcome.folder)
+        XCTAssertNil(Signins(support: support.path)?.read(.github), "read back, then forgotten")
+
+        // While it still waits, the page and code are said whatever the folder is; with no folder at all, too.
+        let waiting = RecordedRunner()
+        waiting.running(513)
+        try Signins(support: support.path)!.keep(Signins.Record(host: .github, pid: 513, url: "https://github.com/login/device", code: "WDJB-MJHT",
+                                                                started: ISO8601DateFormatter().string(from: Date())))
+        for request in [GitRequest(directory: folder, moment: .craft), GitRequest(moment: .craft)] {
+            let said = try await run(waiting).run(request)
+            XCTAssertEqual(said.signin?.state, .waiting)
+            XCTAssertEqual(said.signin?.code, "WDJB-MJHT")
+            XCTAssertEqual(said.problems.map(\.kind), ["signin", "call"])
+        }
+
+        // With no sign-in read back, a folder that is not a repository is the refusal it always was.
+        let error = await refusal(try await gitRun(RecordedRunner()).run(GitRequest(directory: "/work/other", moment: .craft)))
+        XCTAssertEqual(error.kind, .call)
+    }
+
+    func testASignInWhoseLoginCannotBeReadIsKept() async throws {
+        let runner = RecordedRunner().on("gh", status: 127, ending: .missing)
+        try Signins(support: support.path)!.keep(Signins.Record(host: .github, pid: 514, url: "https://github.com/login/device", code: "WDJB-MJHT",
+                                                                started: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60))))
+        let error = await refusal(try await run(runner).run(GitRequest(directory: folder, moment: .craft)))
+        XCTAssertEqual(error.kind, .device)
+        XCTAssertNotNil(Signins(support: support.path)?.read(.github), "not forgotten before its login was read")
     }
 
     func testAMissingCLISaysCallSetup() async {

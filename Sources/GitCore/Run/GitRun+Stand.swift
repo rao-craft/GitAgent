@@ -7,8 +7,15 @@ extension GitRun {
 
     func status(_ request: GitRequest) async throws -> GitOutcome {
         var outcome = GitOutcome(action: "status")
-        try await readBack(&outcome)
-        let local = try await open(request)
+        try await readBack(&outcome, changes: request.moment?.changes ?? true)
+        let local: LocalRepo
+        do {
+            local = try await open(request)
+        } catch let error as GitError where error.kind == .call && outcome.signin != nil {
+            // A sign-in read back is said whatever the folder is: one that is not a repository yet is beside it.
+            outcome.problem(error.kind.rawValue, "Where the folder stands was not read: \(error.description)")
+            return outcome
+        }
         let found: RepoRef?
         do {
             found = try await stand(&outcome, local)

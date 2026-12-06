@@ -90,7 +90,12 @@ What it pins:
   by name; GitLab signing in with its token on standard input, and asking for it by name with none; a sign-in that
   prints no page stopped and refused; one that ends at once said in its own words; one past its code's 15 minutes
   never signalled, and another started; a missing CLI saying call `setup`; no folder from the host, nothing kept;
-  the page, code and user read from what the CLIs print.
+  the page, code and user read from what the CLIs print. No `--git-protocol` given. After a login it made, on https,
+  git's helpers read, `gh auth setup-git` run and read back (a run that fails or does not read back a `credential`
+  problem, the login still `created`); a login already there, ssh and GitLab leaving git alone; git's helpers read
+  for `gh`'s after the last empty one. `status` with a sign-in read back in a folder that is not a repository (or
+  none) saying it with a `call` problem, waiting or ended; a sign-in kept when the CLI cannot be asked; while a turn
+  gathers, a login git cannot push with yet kept, and finished by `login`.
 - **Setup and login act**: both refused in sourcing and strategizing before anything runs, naming their plan step.
 - **GitLab**: status, create with the remote added, a failed pipeline with its job's log, the states in one
   vocabulary, a merge request, a release, variable names asked for by name so no value leaves the server, visibility,
@@ -110,7 +115,8 @@ What it pins:
   interaction with the page and code that Granite's check passes, answered while the sign-in waits, which runs on
   after the call; the login read back by a later call once the person finished; a token the host holds reaching only
   the CLI's standard input (not its arguments, not the answer); GitLab's token asked for by name, the interaction
-  carrying no key but a secret's own.
+  carrying no key but a secret's own; after the page and after a token, `gh auth setup-git` writing `gh`'s helper
+  into a git config of the test's own (`GIT_CONFIG_GLOBAL`), read back by the real git.
 
 ## The stand-ins
 
@@ -122,10 +128,12 @@ its output formats were read from `gh` against public repositories. The `glab` s
 documentation alone. The stand-ins have 23 checks of their own.
 
 The sign-in stand-in is this repository's own: `Tests/Fixtures/signin/gh`, a shell script over a state folder the
-test names (`GIT_SIGNIN_STATE`). It answers `--version`, `auth status`, `auth login --with-token` (reading the token on
-standard input) and `auth login --web`, which prints a one-time code and a page as `gh` does with no terminal, then
-waits until the test says the person entered it (at most 30 seconds) and signs in. It writes every command line it
-was given, so a test reads that no token was an argument.
+test names (`GIT_SIGNIN_STATE`). It answers `--version`, `config get git_protocol` (https), `auth status`,
+`auth login --with-token` (reading the token on standard input), `auth login --web`, which prints a one-time code and
+a page as `gh` does with no terminal, then waits until the test says the person entered it (at most 30 seconds) and
+signs in, and `auth setup-git`, which writes its helper as `gh` does into the file `GIT_CONFIG_GLOBAL` names and
+refuses when none is named, so no test touches a person's git config. It writes every command line it was given, so
+a test reads that no token was an argument.
 
 What the stand run pins: the stand-ins are the tools found on the PATH; a new project beside two repositories of one
 organization is routed to that organization, refused in strategizing, then created private, pushed and read back,
@@ -146,12 +154,19 @@ commands in 33 shapes are not reproduced.
 
 ### The suite
 
+*2026-12-06 · git's credential helper after a login, and `status` beside a folder that is not a repository*:
+`swift test` passed: 236 tests, 7 of them gated and skipped (GitCoreTests 214, GitAgentTests 22).
+
 *2026-12-06 · recorded answers and the sign-in stand-in*: `swift test` passed: 231 tests, 7 of them gated and skipped
 (GitCoreTests 209, GitAgentTests 22).
 
 *2026-12-05 · recorded answers*: `swift test` passed: 198 tests, 7 of them gated and skipped.
 
 ### Gated suites
+
+*2026-12-06 · git's credential helper*: `GIT_BUILD=1` passed (222 s at background priority): the same flow, with
+git's config pointed at a file of the test's own (`GIT_CONFIG_GLOBAL`), so the stand-in's `auth setup-git` after each
+login wrote there and nowhere else.
 
 *2026-12-06*: `GIT_BUILD=1` passed (330 s at background priority, the release build cold, while a GPU benchmark ran):
 everything below from 2026-12-05, and then `login` over the wire against the sign-in stand-in. A `GH_TOKEN` handed in

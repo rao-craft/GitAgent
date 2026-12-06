@@ -75,7 +75,7 @@ and tells a call to it why.
 | `settings` | a repository's description, homepage, topics, and on the person's word its visibility |  |  |
 | `mirror` | the repository's branches and tags copied to the other host |  |  |
 | `cli` | the host's CLI (`gh`, `glab`) installed on this Mac with Homebrew, read back by its version |  | installed another way than the line a refusal names |
-| `login` | the host's CLI signed in: through its own sign-in page the person finishes, or a token the host holds; read back by the CLI's own status |  | a token in an argument, an answer, a note or a file |
+| `login` | the host's CLI signed in: through its own sign-in page the person finishes, or a token the host holds; read back by the CLI's own status, and on GitHub over https made git's credential helper |  | a token in an argument, an answer, a note or a file |
 
 ## What it answers
 
@@ -93,6 +93,12 @@ With an `AgentRefusal`: a kind and reasons, each with its fix. `input` and `call
 
 Each change made to make this agent more precise, dated, with the regime run that measured it and what it
 made of what it was asked before and after (`TESTING.md`). Newest first.
+
+### 2026-12-06 · a login it made is one git pushes with, and `status` says a sign-in whatever the folder is
+
+`login` no longer gives `gh auth login --web` a `--git-protocol`: with no terminal gh asks nothing without it, and given, it wrote over the person's own `git_protocol` (an ssh setting turned to https, so the next `create` wrote an https remote). With no terminal gh's login also leaves git without a credential for https, so after a login read back as `created` (the page or a token), when gh's protocol is https and git's helpers for github.com do not name gh's, it runs `gh auth setup-git --hostname github.com` and reads git's config back; a run that fails or does not read back is a new `credential` problem beside the login. A login already there, ssh and GitLab leave git as it is. `status` forgets an ended sign-in only once the CLI's status was read, sets git's helper as `login` does when the call may change something, and while a turn gathers or plans keeps a login git cannot push with yet for the `login` in the plan. With a sign-in read back, a folder that is not a repository (or none) is a `call` problem beside it, not a refusal that lost the login.
+
+Measured: not yet in Craft. Against recorded answers (a `status` in a folder with no `git init` still saying the login read back, a sign-in kept when the CLI cannot be asked, `gh auth setup-git` read back or said as a problem, ssh left alone, a login kept while a turn gathers and finished by `login`) and the stand-in `gh`, whose `auth setup-git` writes a git config of the test's own.
 
 ### 2026-12-06 · `setup` and `login`: it installs its CLI and signs it in
 

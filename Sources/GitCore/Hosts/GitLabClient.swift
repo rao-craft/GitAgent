@@ -24,6 +24,8 @@ struct GitLabClient: HostClient {
     /// person for one by name.
     var signin: [String]? { nil }
     var tokenLogin: [String] { ["auth", "login", "--hostname", host.site, "--stdin"] }
+    /// None is run: the documentation read gives `glab` no command that makes it git's credential helper.
+    var gitSetup: [String]? { nil }
 
     /// GitLab's pipeline and job states, as the two words every host's runs are said in.
     static func state(_ status: String?) -> (status: String, conclusion: String?) {

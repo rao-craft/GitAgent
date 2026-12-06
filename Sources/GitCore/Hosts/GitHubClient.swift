@@ -12,10 +12,16 @@ struct GitHubClient: HostClient {
     var loginStatus: [String] { ["auth", "status", "--active", "--hostname", host.site] }
     /// PIN: `--web` WITH NO TERMINAL PRINTS THE PAGE INSTEAD OF OPENING IT (gh's source, read 2026-12-06; not yet run
     /// against a real account): it writes "First copy your one-time code: …" and "Open this URL to continue in your web
-    /// browser: …", then waits for the person, up to the code's 15 minutes. `--git-protocol` is given so it asks
-    /// nothing; both flags are in the help recorded from gh 2.103.3.
-    var signin: [String]? { ["auth", "login", "--web", "--hostname", host.site, "--git-protocol", "https"] }
+    /// browser: …", then waits for the person, up to the code's 15 minutes. Both flags are in the help recorded from
+    /// gh 2.103.3.
+    /// PIN: NO `--git-protocol` (gh's source, read 2026-12-06). With no terminal gh asks nothing without it, and given,
+    /// it writes the host's `git_protocol` over the person's own (an ssh setting turned to https).
+    var signin: [String]? { ["auth", "login", "--web", "--hostname", host.site] }
     var tokenLogin: [String] { ["auth", "login", "--hostname", host.site, "--with-token"] }
+    /// PIN: WITH NO TERMINAL, `gh auth login` LEAVES GIT AS IT WAS (gh's source, read 2026-12-06). Its "Authenticate
+    /// Git with your GitHub credentials?" step runs only when it can prompt, so a push over https after a login this
+    /// agent made has no credential until `gh auth setup-git` makes gh git's helper for the host.
+    var gitSetup: [String]? { ["auth", "setup-git", "--hostname", host.site] }
 
     func account() async throws -> OwnerFacts {
         let user = try await cli.call(["api", "user", "--jq", ".login"])

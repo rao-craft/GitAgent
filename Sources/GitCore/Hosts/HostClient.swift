@@ -49,10 +49,16 @@ protocol HostClient: Sendable {
     var signin: [String]? { get }
     /// The CLI's own login with a token, which it reads on its standard input.
     var tokenLogin: [String] { get }
+    /// The CLI's own command that makes it git's credential helper for the host, so a push over https uses its login
+    /// (`gh auth setup-git`); nil for a CLI this agent runs none for.
+    var gitSetup: [String]? { get }
 }
 
 extension HostClient {
     var host: GitHost { cli.host }
+
+    /// The key of git's config that lists the credential helpers for the host's https remotes.
+    var helperKey: String { "credential.https://\(host.site).helper" }
 
     /// Who the CLI's own status says is signed in to the host: `signedIn` false, with the CLI's last words in `note`,
     /// when no one is. The status is never asked for the token.

@@ -79,6 +79,8 @@ final class GitBuildTests: XCTestCase {
         signing[RecordedRunner.variable] = nil
         signing["PATH"] = GitSigninTests.stand.path + ":/usr/bin:/bin"
         signing["GIT_SIGNIN_STATE"] = state.path
+        // git's own config for the test, which `gh auth setup-git` writes after a login: never the person's.
+        signing["GIT_CONFIG_GLOBAL"] = state.appendingPathComponent("gitconfig").path
         let login = try JSONSerialization.data(withJSONObject: ["action": "login"])
         let token = "tok_madeup_0123456789"
         let signedIn = try await AgentProcess(executable: executable, environment: signing)
